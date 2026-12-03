@@ -1,0 +1,11 @@
+# Nur was das Image braucht. work/ enthält private Daten und gelangt nie in den Build.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!web
+!LICENSE
+!LICENSES
+web/node_modules
+web/dist
+web/e2e

@@ -1,0 +1,5 @@
+Alle Schriften: SIL Open Font License 1.1
+- Atkinson Hyperlegible Next / Mono: Copyright 2020-2024 The Atkinson Hyperlegible Project Authors (Braille Institute)
+- Barlow / Barlow Semi Condensed: Copyright 2017 The Barlow Project Authors
+- Commit Mono: Copyright Eigil Nikolajsen
+Icons: Tabler Icons, MIT License, Copyright Pawel Kuna

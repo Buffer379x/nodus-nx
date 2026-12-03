@@ -1,0 +1,57 @@
+# Ein Tag v1.2.3 prüft, baut das Image, veröffentlicht es und legt den Release an.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  packages: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE: ghcr.io/buffer379x/nodus-nx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Tag und Version vergleichen
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          grep -qx "version = \"$V\"" Cargo.toml
+          echo "V=$V" >> "$GITHUB_ENV"
+      - name: Oberfläche
+        working-directory: web
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run check && npm run build
+      - name: Server
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Image
+        run: |
+          docker build -t "$IMAGE:$V" -t "$IMAGE:latest" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$V" --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          docker run -d --name probe --read-only --tmpfs /data --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add CHOWN --cap-add DAC_OVERRIDE --security-opt no-new-privileges "$IMAGE:$V"
+          for i in $(seq 20); do docker exec probe /nodus-nx healthcheck && break; sleep 1; done
+          docker exec probe /nodus-nx healthcheck
+          test "$(docker exec probe /nodus-nx version)" = "nodus-nx $V"
+      - name: Image veröffentlichen
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$V" && docker push "$IMAGE:latest"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="$V" '$0 ~ "^## " {on = ($2 == v); next} on' CHANGELOG.md > notes.md
+          test -s notes.md
+          docker save "$IMAGE:$V" "$IMAGE:latest" | gzip -9 > "nodus-nx-$V-amd64.tar.gz"
+          cp unraid/nodus-nx.xml my-nodus-nx.xml
+          sha256sum "nodus-nx-$V-amd64.tar.gz" my-nodus-nx.xml > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Nodus.nx $V" --notes-file notes.md "nodus-nx-$V-amd64.tar.gz" my-nodus-nx.xml SHA256SUMS

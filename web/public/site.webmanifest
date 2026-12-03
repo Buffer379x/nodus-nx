@@ -1,0 +1,1 @@
+{ "name": "Nodus.nx", "short_name": "Nodus.nx", "lang": "de", "start_url": "/", "display": "standalone", "background_color": "#1b2127", "theme_color": "#171c21", "icons": [{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

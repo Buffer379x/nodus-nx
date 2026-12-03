@@ -1,0 +1,8 @@
+-- Schema 4. Seiten in Markdown.
+CREATE TABLE page (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  body TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+) STRICT;

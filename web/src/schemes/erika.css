@@ -1,0 +1,17 @@
+/* Farbschema erika: Chassisgrau und Erika-Violett. Alle Tokens stehen in docs/DESIGN_SYSTEM.md, geprüft von scripts/check-themes.mjs. */
+[data-scheme="erika"][data-mode="dark"] {
+  --bg: #1b2127; --chrome: #171c21; --raised: #2b343c; --hover: #232b32; --sel: #2b343c; --line: #313b44; --line2: #6b7986;
+  --tx: #e8edf0; --tx2: #b9c4cc; --mut: #93a1ac; --faint: #56626d;
+  --acc: #dd94cd; --acc-soft: #3a2f3b; --on-acc: #1b2127;
+  --ok: #6cc596; --warn: #e2b659; --dan: #f0857c; --dan-soft: #402a2a; --warn-soft: #3a3323;
+  --s-u: #86b7e6; --s-r: #7fcfc4; --s-d: #c9b48f; --s-m: #dd94cd;
+  --c-obs: #7fa9cf; --c-obs-tx: #12202b; --c-res: #55738f; --c-dhcp: #6d8aa5; --mark-l: #e8edf0; --mark-r: #dd94cd; --mark-f: none;
+}
+[data-scheme="erika"][data-mode="light"] {
+  --bg: #ffffff; --chrome: #eceff1; --raised: #f3f5f7; --hover: #f1f4f6; --sel: #e6eaed; --line: #d5dbe0; --line2: #7f8b95;
+  --tx: #182028; --tx2: #3f4c57; --mut: #5b6873; --faint: #a3aeb7;
+  --acc: #93277d; --acc-soft: #f6e6f2; --on-acc: #ffffff;
+  --ok: #17734a; --warn: #835a00; --dan: #b3332a; --dan-soft: #fbe5e2; --warn-soft: #faf0d6;
+  --s-u: #1f5f9e; --s-r: #0f6b62; --s-d: #735619; --s-m: #93277d;
+  --c-obs: #3f78ad; --c-obs-tx: #ffffff; --c-res: #8fb2d0; --c-dhcp: #7f9db8; --mark-l: #182028; --mark-r: #93277d; --mark-f: none;
+}

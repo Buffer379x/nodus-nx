@@ -1,0 +1,108 @@
+# Abgleich und Zusammenführung
+
+Gebaut in `crates/adapters` (Lesen), `crates/core` (Zuordnung) und `crates/store/src/sync.rs` (Übernehmen). Datenstrukturen: [DATA_MODEL.md](DATA_MODEL.md). Verfügbare Felder: [API_CAPABILITIES.md](API_CAPABILITIES.md).
+
+## Prüfung vor dem ersten Abgleich
+Eine Anbindung gleicht erst ab, wenn ihre Prüfung bestanden ist (Entscheidung 17 in [ARCHITECTURE.md](ARCHITECTURE.md#entscheidungen)). Die Prüfung liest mit denselben erlaubten Anfragen, legt nichts an und meldet nur Versionen, Anzahlen und Ja-Nein-Aussagen. Neue Adresse, neuer Zugang oder neues Zertifikat machen sie ungültig, ebenso eine Wiederherstellung.
+
+## Ablauf eines Abgleichs
+1. **Sperre:** je Integration höchstens ein Lauf, insgesamt höchstens zwei gleichzeitig. Ein fälliger Lauf während eines laufenden entfällt.
+2. **Lesen:** alle Seiten vollständig. Weicht die gelieferte Anzahl von der gemeldeten Gesamtzahl ab, wird einmal neu begonnen, danach gilt der Teilbereich als unvollständig.
+3. **Normalisieren:** MAC, Adressen und Namen in einheitliche Form, Positivliste der Felder.
+4. **Vergleichen:** Hash je Datensatz. Unverändert heißt: nichts schreiben.
+5. **Zuordnen:** Regeln unten.
+6. **Auflösen:** effektive Werte nur für betroffene Einträge neu berechnen.
+7. **Schreiben:** eine Transaktion, Verlauf nur für relevante Felder.
+
+| Einstellung | Wert |
+|---|---|
+| Intervall | 5 min je Integration, 1 min bis 24 h |
+| Beim Start | ja, abschaltbar |
+| Von Hand | jederzeit, je Integration oder alle |
+| Zeitgrenze | 15 s je Anfrage, 60 s je Lauf, 90 s bei UniFi (bekannte Hänger vor 11.1.58), 10 s und 45 s bei der Prüfung |
+| Wiederholung | 1, 2, 4, 8 … min bis 60 min, mit Streuung. Bei 401 und 403 sofort 60 min, damit kein Konto gesperrt wird |
+
+Fünf Minuten sind ein guter Standard: Im Heimnetz ändert sich selten etwas, und keine der beiden Quellen bietet verwertbare Ereignisse.
+
+## Verschwinden
+| Objekt | Verhalten |
+|---|---|
+| UniFi-Client | fehlt in zwei vollständigen Läufen: offline. Nach 30 Tagen: nicht beobachtet. Nie automatisch archiviert |
+| UniFi-Gerät | Status der Quelle, sonst wie Client |
+| Container | fehlt in drei vollständigen Läufen: wird archiviert (abschaltbar). Taucht er wieder auf, kommt er aus dem Archiv zurück |
+| VM | fehlt in drei vollständigen Läufen: nicht beobachtet |
+
+Unvollständige oder fehlgeschlagene Läufe ändern daran nichts. Fehlen auf einmal mehr als 30 % der Datensätze und mindestens fünf, wartet Nodus.nx zwei weitere Läufe ab und weist darauf hin.
+
+## Zuordnung
+
+### Merkmale
+
+| Merkmal | Stärke |
+|---|---|
+| Schlüssel derselben Quelle (Geräte-ID, VM-UUID) | eindeutig |
+| Containername auf demselben Host | eindeutig, Docker erzwingt Einmaligkeit. Die Container-ID wechselt bei Updates und ist nur Versionsmerkmal |
+| Globale MAC | eindeutig, außer sie kommt bei mehreren Geräten vor |
+| MAC, die Unraid für genau diesen Container meldet | eindeutig |
+| Private MAC (zufällig) | schwach |
+| MAC der Host-Elternschnittstelle | für Container wertlos (ipvlan) |
+| Hostname im selben Netz | mittel |
+| Seriennummer einer Disk | eindeutig. Stimmt nur das Ende ab sechs Zeichen überein: hoch |
+| Name ohne weiteres | schwach |
+| Feste Adresse im selben Netz zusammen mit Namen | hoch |
+| Adresse allein | **nie** |
+
+### Stufen
+
+| Stufe | Beispiel | Folge |
+|---|---|---|
+| eindeutig | gleiche globale MAC | automatisch |
+| hoch | Containername und feste Adresse stimmen mit einem dokumentierten Eintrag überein, kein Widerspruch | automatisch, wenn genau ein Kandidat; erscheint im Verlauf |
+| mittel | Hostname ähnlich, Virtualisierungs-MAC, gleicher Uplink | Vorschlag unter „Prüfen" |
+| schwach | nur Name | kein Vorschlag, außer bei Containern ohne dokumentierten Host |
+
+Ein Widerspruch senkt die Stufe: verschiedene globale MACs am selben Anschluss, verschiedene VLANs, verschiedene Hosts. Zwei Kandidaten auf gleicher Stufe ergeben immer einen Vorschlag.
+
+### Sonderfälle
+
+| Fall | Behandlung |
+|---|---|
+| Host-Netz | Container zeigt Adresse des Hosts als gemeinsam genutzt, kein eigener Anspruch, kein Konflikt |
+| Bridge | interne Adresse, zählt nicht zum LAN. Erreichbar über Host und Port |
+| macvlan | eigene MAC und Adresse, Treffer mit UniFi-Client über MAC |
+| ipvlan | teilt die Host-MAC. UniFi-Meldungen mit dieser MAC gehören zum Host, Adressen seiner Container werden dabei nicht dem Host zugerechnet |
+| Mehrere Netze | eine Schnittstelle je Netz |
+| Kein Netz oder `container:x` | ohne Adresse, Verweis auf den anderen Container |
+| Gestoppt | feste Adresse bleibt belegt (dokumentiert), dynamische nur als letzter Stand |
+| Update | gleicher Name, neues Image, neue ID: derselbe Eintrag, Änderung im Verlauf |
+| LAN und WLAN eines Geräts | zwei Schnittstellen. Beide MACs an einem Eintrag dokumentiert: automatisch. Sonst Vorschlag oder von Hand zusammenführen |
+| MAC-Wechsel, private MAC | Vorschlag „dasselbe Gerät?" über Name und Netz |
+| Neuinstallation | gleiche MAC: derselbe Eintrag, Namensänderung im Verlauf |
+| Zwei Hosts, gleicher Containername | getrennt. Umzug: alter verschwindet, neuer erscheint, gleiches Image und gleiche Adresse ergibt Vorschlag |
+| Gleiche Subnetze | getrennt durch Routing-Domäne |
+
+### Umkehrbarkeit
+Jede Zusammenführung ist eine geänderte Verknüpfung mit Protokoll. Trennen stellt die alten Verknüpfungen her. Manuelle Werte bleiben beim ursprünglichen Eintrag; bei Widerspruch entscheidet die Person vor dem Zusammenführen.
+
+### Einträge aus Beobachtung
+Was niemand von Hand ergänzt hat, bleibt beweglich: Findet ein späterer Lauf den richtigen Eintrag, geht der beobachtete darin auf. Sobald etwas von Hand gesetzt ist, bleibt er eigenständig. Getrennt lassen und Lösen werden gemerkt und nicht erneut vorgeschlagen.
+
+### Netze
+Gefunden über das Subnetz, wenn es genau einmal vorkommt. Die Quelle füllt nur Lücken (VLAN, Gateway, DHCP-Bereich), fehlende Netze legt sie an.
+
+### Anbindung entfernen
+Entweder werden ihre Werte zu manuellen Angaben, oder Einträge, die nur aus ihr bestehen, verschwinden mit ihr.
+
+## IP-Konflikte
+Ein Konflikt besteht, wenn zwei verschiedene Geräte innerhalb von 24 Stunden dieselbe Adresse im selben Netz derselben Routing-Domäne mit verschiedenen MACs beanspruchen.
+
+Kein Konflikt sind: Host-Netz, interne Docker-Adressen, LAN und WLAN desselben Geräts, ipvlan mit Host-MAC, abgelaufener Wechsel derselben dynamischen Adresse. Weicht eine dokumentierte von der beobachteten Adresse ab, heißt das „Abweichung" und steht am Gerät.
+
+## Was in den Verlauf kommt
+Ja: neu erkannt, zusammengeführt, getrennt, archiviert, Name, Adresse, MAC, Netz, Image, Host, Statuswechsel von Servern, VMs, Containern und Netzwerkgeräten, manuelle Änderungen, Angaben zu Netzen, Fehler einer Integration (Beginn und Ende).
+Nein: unveränderte Läufe, Zeitstempel, Kommen und Gehen von Clients, Wechsel des Access Points.
+
+## Prüffälle
+Automatisierte Tests mit synthetischen Antworten, Grundlage der Abnahme in M4 und M5 (`crates/store/tests/sync.rs`, `crates/adapters`):
+
+Container-Update mit neuer ID und MAC; gleicher Containername auf zwei Hosts; Host-Netz mit fünf Containern ohne Konflikt; ipvlan-Netz mit zehn Containern und einer MAC; macvlan-Container in UniFi; gestoppter Container mit fester Adresse; DHCP-Wechsel; zwei Geräte tauschen Adressen; Gerät mit LAN und WLAN; private MAC wechselt dreimal; dokumentierte Doppelzeile mit gleicher MAC; abgeschnittene zweite Seite; Gesamtzahl ändert sich während des Lesens; 401, 403, 429, 500, HTML statt JSON, leere Liste; 60 % der Clients fehlen; Zusammenführen, manueller Wert, Trennen; Fingerabdruck geändert; Neustart mitten im Abgleich.

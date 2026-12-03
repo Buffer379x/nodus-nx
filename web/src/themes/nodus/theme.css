@@ -1,0 +1,13 @@
+/* Theme Nodus: Aufbau und Schrift aus Richtung C, Zeichen aus B. Markierung sind eckige Klammern. */
+@font-face { font-family: "Commit Mono"; font-weight: 400; font-display: block; src: url("../../assets/fonts/commit-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Commit Mono"; font-weight: 700; font-display: block; src: url("../../assets/fonts/commit-mono-latin-700-normal.woff2") format("woff2"); }
+[data-theme="nodus"] { --font: "Commit Mono", ui-monospace, "DejaVu Sans Mono", Consolas, monospace; --mono: var(--font); }
+[data-theme="nodus"] {
+/* Klammern: die eine Markierung für „gewählt“ */
+.tn[aria-selected="true"]::before, .tn[aria-selected="true"]::after, .seg button[aria-pressed="true"]::before, .seg button[aria-pressed="true"]::after, .cell.sel::before, .cell.sel::after, tr.sel > td:first-child::before, tr.sel > td:first-child::after, .ro.sel::before, .ro.sel::after { content: ""; position: absolute; width: 5px; top: 4px; bottom: 4px; border: 2px solid var(--acc); pointer-events: none; }
+.tn[aria-selected="true"]::before, .seg button[aria-pressed="true"]::before, .cell.sel::before, tr.sel > td:first-child::before, .ro.sel::before { left: 3px; border-right: 0; }
+.tn[aria-selected="true"]::before, .ro.sel::before, tr.sel > td:first-child::before { left: 1px; }
+.tn[aria-selected="true"]::after, .seg button[aria-pressed="true"]::after, .cell.sel::after, tr.sel > td:first-child::after, .ro.sel::after { right: 3px; border-left: 0; }
+.tn[aria-selected="true"]::after, .ro.sel::after, tr.sel > td:first-child::after { right: 1px; }
+tr.sel:not(:focus) > td:first-child::before, tr.sel:not(:focus) > td:first-child::after, .ro.sel:not(:focus)::before, .ro.sel:not(:focus)::after, .tn[aria-selected="true"]:not(:focus)::before, .tn[aria-selected="true"]:not(:focus)::after { border-color: var(--mut); }
+}

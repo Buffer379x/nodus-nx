@@ -1,0 +1,17 @@
+/* Farbschema blaupause: Petrol und Markierungsgelb. Alle Tokens stehen in docs/DESIGN_SYSTEM.md, geprüft von scripts/check-themes.mjs. */
+[data-scheme="blaupause"][data-mode="dark"] {
+  --bg: #10303a; --chrome: #0a242d; --raised: #1d4551; --hover: #163a45; --sel: #1d4551; --line: #24505c; --line2: #5b8c95;
+  --tx: #e6f0ee; --tx2: #c3d7d5; --mut: #9cbcba; --faint: #4d7780;
+  --acc: #f2c94c; --acc-soft: #30453d; --on-acc: #10303a;
+  --ok: #86d9a8; --warn: #f7ab76; --dan: #ffa299; --dan-soft: #3f3237; --warn-soft: #37403a;
+  --s-u: #93c5f2; --s-r: #e6b3d3; --s-d: #b9cfae; --s-m: #f2c94c;
+  --c-obs: #8fb8b5; --c-obs-tx: #0a242d; --c-res: #5b8c95; --c-dhcp: #5b8c95; --mark-l: #e6f0ee; --mark-r: #f2c94c; --mark-f: none;
+}
+[data-scheme="blaupause"][data-mode="light"] {
+  --bg: #f8fbf9; --chrome: #e4edea; --raised: #edf4f1; --hover: #eef4f2; --sel: #dbe7e4; --line: #cbd9d6; --line2: #688c8d;
+  --tx: #0f3038; --tx2: #2c4e56; --mut: #46656b; --faint: #9ab3b1;
+  --acc: #755200; --acc-soft: #f6eac4; --on-acc: #ffffff;
+  --ok: #1b6a43; --warn: #95460a; --dan: #b1261d; --dan-soft: #f8e6e2; --warn-soft: #f8eddc;
+  --s-u: #1f5a94; --s-r: #8a2d63; --s-d: #4d5f1c; --s-m: #755200;
+  --c-obs: #3f7379; --c-obs-tx: #ffffff; --c-res: #a9c4c2; --c-dhcp: #7fa3a3; --mark-l: #0f3038; --mark-r: #0f3038; --mark-f: #f2c94c;
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>nodus-nx</Name>
+  <Repository>ghcr.io/buffer379x/nodus-nx:latest</Repository>
+  <Registry>https://github.com/Buffer379x/nodus-nx/pkgs/container/nodus-nx</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project>https://github.com/Buffer379x/nodus-nx</Project>
+  <Overview>Dokumentation für Heimnetz und Homelab. Führt Geräte, Container, virtuelle Maschinen, Adressen und Netze aus Unraid, UniFi und eigenen Angaben zu einem Inventar zusammen. Liest nur und ändert nichts an angebundenen Systemen.</Overview>
+  <Category>Network:Management Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8420]/</WebUI>
+  <TemplateURL/>
+  <Icon>https://raw.githubusercontent.com/Buffer379x/nodus-nx/main/design/brand/nodus-unraid-256.png</Icon>
+  <ExtraParams>--read-only --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add CHOWN --cap-add DAC_OVERRIDE --security-opt no-new-privileges</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="WebUI" Target="8420" Default="8420" Mode="tcp" Description="Port der Oberfläche" Type="Port" Display="always" Required="false" Mask="false">8420</Config>
+  <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/nodus-nx" Mode="rw" Description="Datenbank, Schlüssel und Sicherungen. Auf einen Cache-Pool legen, nicht auf das Array." Type="Path" Display="always" Required="false" Mask="false">/mnt/user/appdata/nodus-nx</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Benutzer aller Dateien" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Gruppe aller Dateien" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+  <Config Name="Reverse Proxys" Target="NODUS_TRUSTED_PROXIES" Default="" Mode="" Description="Adressen von Reverse Proxys, deren Angaben zum Absender gelten" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Weitere Zielnetze" Target="NODUS_ALLOWED_TARGETS" Default="" Mode="" Description="Zielnetze für Anbindungen außerhalb privater Adressen" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

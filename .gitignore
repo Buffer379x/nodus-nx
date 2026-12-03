@@ -1,0 +1,25 @@
+# Arbeitsverzeichnis: private Quelldateien, Tests, temporaere Daten
+work/
+
+# Build und lokale Daten
+target/
+node_modules/
+dist/
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+
+.DS_Store
+._*
+
+# Designentwürfe, nur lokal
+design/preview/
+design/src/
+design/build.mjs
