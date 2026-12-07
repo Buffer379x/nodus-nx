@@ -83,7 +83,7 @@
       <span><i>angelegt</i>{exact(e.created_at)}</span>
       {#if e.tags.length}<span>{#each e.tags as t}{@const n = m.tags.find((x) => x.id === t)?.name ?? ''}<a class="tag" href={filterLink('tag', n)}>{n}</a>{' '}{/each}</span>{/if}
     </div>
-    {#each d.conflicts as c}<div class="note dan-b"><b class="dan">! {c.ip} doppelt belegt</b><br />Auch {#each c.others as o, i}{i ? ', ' : ''}<a class="lnk" href="#/geraet/{o.id}">{o.name}</a>{/each}. <a class="lnk" href="#/netz/{c.network}?ip={c.ip}">Im Netz zeigen</a></div>{/each}
+    {#each d.conflicts as c}<div class="note {c.error ? 'dan-b' : 'warn-b'}">{#if c.error}<b class="dan">! {c.ip} doppelt belegt</b>{:else}<b class="warn">? {c.ip} prüfen</b>{/if}<br />{c.reason} Auch {#each c.others as o, i}{i ? ', ' : ''}<a class="lnk" href="#/geraet/{o.id}">{o.name}</a>{/each}. <a class="lnk" href="#/netz/{c.network}?ip={c.ip}">Im Netz zeigen</a></div>{/each}
     <div class="dev"><div>
       <section class="blk"><div class="h"><h2>Werte</h2><span class="mut">{diffs ? `bei ${diffs} widersprechen sich Quellen` : ''}</span><button class="r lnk" onclick={() => (empty = !empty)}>{empty ? 'Leere ausblenden' : 'Leere Felder zeigen'}</button></div>
         <div>{#each fields as f (f.field)}
@@ -106,7 +106,7 @@
             {@const w = a && net(a.network)}
             <div class="ro ifc" data-row="if-{i.id}-{n}" data-ip={a?.ip} data-href={w ? `netz/${w.id}?ip=${a.ip}` : undefined} use:row>
               <span class="tx2">{n ? '' : (i.name ?? MEDIUM[i.medium])}</span><span class="nw"><Ip ip={a?.ip} /></span>
-              <span class="nw cut">{#if w}<a class="lnk" href="#/netz/{w.id}?ip={a.ip}" tabindex="-1">{w.vlan ? w.vlan + ' ' : ''}{w.name}</a>&ensp;{:else if a}<span class="mut">in keinem Netz</span>&ensp;{/if}{#if a}<span class="mut">{CELL[a.state]}</span>{#if a.deviates}<b class="warn" title="Die Quellen melden hier eine andere Adresse"> ~ Abweichung</b>{/if}{/if}{#if a && d.conflicts.some((c) => c.ip === a.ip)}<b class="dan"> ! Konflikt</b>{/if}</span>
+              <span class="nw cut">{#if w}<a class="lnk" href="#/netz/{w.id}?ip={a.ip}" tabindex="-1">{w.vlan ? w.vlan + ' ' : ''}{w.name}</a>&ensp;{:else if a}<span class="mut">in keinem Netz</span>&ensp;{/if}{#if a}<span class="mut">{CELL[a.state]}</span>{#if a.deviates}<b class="warn" title="Die Quellen melden hier eine andere Adresse"> ~ Abweichung</b>{/if}{/if}{#if a && d.conflicts.some((c) => c.ip === a.ip && c.error)}<b class="dan"> ! Konflikt</b>{:else if a && d.conflicts.some((c) => c.ip === a.ip)}<b class="warn"> ? prüfen</b>{/if}</span>
               <span class="l2">{#if !n}<span>{i.mac ?? 'ohne MAC'}{i.mac_class === 'private' ? ' (privat)' : i.mac_class === 'virtual' ? ' (virtuell)' : ''}</span><span>{MEDIUM[i.medium]}</span>{/if}{#if a}<span>{ASSIGN[a.assignment]}</span>{#if a.scope !== 'lan'}<span>{SCOPE[a.scope]}</span>{/if}{/if}{#if !n && (i.uplink || i.uplink_detail)}<span>{#if i.uplink && d.uplinks[i.uplink]}<a class="lnk" href="#/geraet/{i.uplink}" tabindex="-1">{d.uplinks[i.uplink].name}</a>{/if}{i.uplink && i.uplink_detail ? ' / ' : ''}{i.uplink_detail ?? ''}</span>{/if}</span>
             </div>
           {/each}

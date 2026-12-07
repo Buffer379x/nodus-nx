@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, resource } from '../lib/app.svelte';
-  import { exact, when, plural } from '../lib/format';
+  import { exact, when, plural, FINDING } from '../lib/format';
   import { filterLink } from '../lib/filter';
   import { networkForm } from '../lib/forms';
   import { duration, moment, result, schedule } from '../lib/jobs';
@@ -13,6 +13,7 @@
   interface R { jobs: Job[]; at: number; total: number; archived: number; online: number; documented: number; unclassified: number; without_network: number; conflicts: ConflictInfo[]; cases: number; broken: { id: number; name: string }[]; networks: { id: number; name: string; vlan: number | null; cidr: string; observed: number; documented: number; pool: number; strip: string; step: number }[]; categories: { name: string; total: number; online: number }[]; hosts: { entity: Ref; os: string | null; container: [number, number]; vm: [number, number]; disk: number }[]; changes: Change[] }
   const r = resource<R>(() => '/report');
   const d = $derived(r.data);
+  const errors = $derived(d?.conflicts.filter((c) => c.error) ?? []);
   const failed = $derived((d?.jobs ?? []).filter((j) => j.failed));
   const show = (k: string) => app.settings.report?.[k] !== false;
   const H: Record<string, [number, number]> = { c: [0, 14], o: [3, 11], d: [8, 6], p: [11, 3], u: [13, 1] };
@@ -25,7 +26,7 @@
       <div class="empty"><p><b>Noch ist nichts eingetragen.</b> Lege zuerst deine Netze an, danach ordnet Nodus.nx jede Adresse selbst zu.</p><div class="acts2"><button class="btn pri" onclick={() => networkForm()}><Icon name="network" />Netz anlegen</button><button class="btn" onclick={() => (app.entityForm = {})}><Icon name="plus" />Eintrag anlegen</button></div></div>
     {:else}
       <p class="lead">Stand {exact(d.at)}. <b>{plural(d.total, 'Objekt', 'Objekte')}</b> in {plural(d.networks.length, 'Netz', 'Netzen')}, {d.documented === d.total ? 'alle' : 'davon ' + d.documented} nur dokumentiert.
-        {#if d.conflicts.length}<a class="lnk" href="#/pruefen">{plural(d.conflicts.length, 'Adresse', 'Adressen')}</a> {d.conflicts.length === 1 ? 'ist' : 'sind'} doppelt belegt.{/if}
+        {#if errors.length}<a class="lnk" href="#/pruefen">{plural(errors.length, 'Adresse', 'Adressen')}</a> {errors.length === 1 ? 'ist' : 'sind'} doppelt belegt.{/if}{#if d.conflicts.length > errors.length} <a class="lnk" href="#/pruefen">{plural(d.conflicts.length - errors.length, 'Hinweis', 'Hinweise')}</a> zu Adressen.{/if}
         {#if d.cases}{d.cases === 1 ? 'Eine Zuordnung wartet' : `${d.cases} Zuordnungen warten`} auf <a class="lnk" href="#/pruefen">deine Entscheidung</a>.{/if}
         {#if d.broken.length}<a class="lnk" href="#/einstellungen/anbindungen">{d.broken.map((x) => x.name).join(', ')}</a> {d.broken.length === 1 ? 'gleicht' : 'gleichen'} gerade nicht ab.{/if}
         {#if failed.length}<a class="lnk" href="#/backup">{plural(failed.length, 'Backup-Job', 'Backup-Jobs')}</a> {failed.length === 1 ? 'ist' : 'sind'} zuletzt fehlgeschlagen.{/if}
@@ -36,7 +37,7 @@
       <div class="rep"><div>
         {#if d.conflicts.length && show('offen')}<section class="sec"><div class="h"><h2>Offen</h2><span class="mut">{d.conflicts.length}</span></div>
           <table><colgroup><col style:width="26px" /><col class="w-m" style:width="16ch" /><col style:width="17ch" /><col /></colgroup><thead><tr><th class="gut"><span class="sr">Art</span></th><th class="w-m">Anlass</th><th>Adresse</th><th>Beteiligt</th></tr></thead>
-            <tbody>{#each d.conflicts as c}<tr data-row="c-{c.network}-{c.ip}" data-href="netz/{c.network}?ip={c.ip}" data-ip={c.ip} use:row={{ open: 'click' }}><td class="gut dan">!</td><td class="w-m">Adresskonflikt</td><td><Ip ip={c.ip} /></td><td class="tx2">{c.claims.map((x) => x.entity.name).join(', ')}</td></tr>{/each}</tbody></table></section>{/if}
+            <tbody>{#each d.conflicts as c}<tr data-row="c-{c.network}-{c.ip}" data-href="netz/{c.network}?ip={c.ip}" data-ip={c.ip} use:row={{ open: 'click' }}><td class="gut {c.error ? 'dan' : 'warn'}">{c.error ? '!' : '?'}</td><td class="w-m">{FINDING[c.kind]?.[1]}</td><td><Ip ip={c.ip} /></td><td class="tx2">{c.claims.map((x) => x.entity.name).join(', ')}</td></tr>{/each}</tbody></table></section>{/if}
         {#if show('netze') && d.networks.length}<section class="sec"><div class="h"><h2>Netze</h2><span class="mut w-m">volle Höhe beobachtet, halbe dokumentiert, flach Bereich</span></div>
           <table><colgroup><col style:width="7ch" /><col style:width="18ch" /><col class="w-m" style:width="24ch" /><col /><col style:width="8ch" /><col class="w-m" style:width="7ch" /><col class="w-m" style:width="8ch" /></colgroup>
             <thead><tr><th class="n">VLAN</th><th>Netz</th><th class="w-m">Präfix</th><th>Belegung</th><th class="n">beob.</th><th class="n w-m">dok.</th><th class="n w-m">DHCP</th></tr></thead>

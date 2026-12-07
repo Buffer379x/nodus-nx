@@ -29,7 +29,7 @@ pub async fn detail(State(app): State<Shared>, Path(id): Path<Id>) -> ApiResult<
         .conflicts()
         .iter()
         .filter(|c| c.network == id)
-        .map(|c| json!({"ip": c.ip, "entities": c.entities.iter().filter_map(|x| inv.entity(*x)).map(|x| entity_ref(&inv, x)).collect::<Vec<_>>()}))
+        .map(|c| json!({"ip": c.ip, "kind": c.kind, "error": c.is_error(), "entities": c.entities.iter().filter_map(|x| inv.entity(*x)).map(|x| entity_ref(&inv, x)).collect::<Vec<_>>()}))
         .collect();
     let nested: Vec<Value> = inv.networks.iter().filter(|o| o.id != id && o.domain == n.domain && o.cidr.overlaps(&n.cidr)).map(|o| json!({"id": o.id, "name": o.name, "cidr": o.cidr})).collect();
     let gateway = n.gateway.and_then(|g| inv.members(id).into_iter().find(|m| m.2.ip == g)).map(|m| entity_ref(&inv, m.0));

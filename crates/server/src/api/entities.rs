@@ -220,7 +220,7 @@ pub async fn detail(State(app): State<Shared>, Path(id): Path<Id>) -> ApiResult<
         .conflicts()
         .iter()
         .filter(|c| c.entities.contains(&id))
-        .map(|c| json!({"ip": c.ip, "network": c.network, "others": c.entities.iter().filter(|x| **x != id).filter_map(|x| inv.entity(*x)).map(|x| entity_ref(&inv, x)).collect::<Vec<_>>()}))
+        .map(|c| json!({"ip": c.ip, "network": c.network, "error": c.is_error(), "reason": c.reason, "others": c.entities.iter().filter(|x| **x != id).filter_map(|x| inv.entity(*x)).map(|x| entity_ref(&inv, x)).collect::<Vec<_>>()}))
         .collect();
     let children = sorted(inv.children(id).filter(|c| c.archived_at.is_none()).collect());
     let changes = app.store.changes(ChangeQuery { entity: Some(id), with_children: !children.is_empty(), limit: Some(50), ..Default::default() }).await?;

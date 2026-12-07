@@ -1,5 +1,5 @@
 //! Prüffälle aus docs/SYNCHRONIZATION.md mit erfundenen Antworten.
-use nodus_core::{Entity, Inventory, ObsAddr, ObsInterface, ObsNetwork, Record, Snapshot};
+use nodus_core::{ConflictKind, Entity, Inventory, ObsAddr, ObsInterface, ObsNetwork, Record, Snapshot};
 use nodus_store::{ChangeQuery, Counts, EntityInput, IntegrationInput, NetworkInput, Store, Vault};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -191,7 +191,12 @@ async fn stopped_container_keeps_fixed_address() {
     c.interfaces = vec![ObsInterface { medium: "virtual".into(), addresses: vec![ObsAddr { ip: "10.77.20.40".into(), scope: "lan".into(), assignment: "static".into(), observed: false }], ..Default::default() }];
     t.sync(i, vec![host(), c]).await;
     let e = t.get("fotos").await;
-    assert_eq!((e.status_name(), e.interfaces[0].addresses[0].state.as_str()), ("gestoppt", "documented"));
+    assert_eq!((e.status_name(), e.interfaces[0].addresses[0].state.as_str()), ("gestoppt", "configured"));
+    // Ein anderes Gerät nutzt die Adresse: ein Hinweis, kein roter Konflikt.
+    let u = t.integration("unifi", "Netz", json!({})).await;
+    t.sync(u, vec![client("1", "fremd", "00:00:5e:00:53:44", "10.77.20.40")]).await;
+    let inv = t.inv().await;
+    assert_eq!((inv.conflicts().len(), inv.conflicts()[0].kind, inv.in_conflict(e.id)), (1, ConflictKind::Potential, false));
 }
 
 #[tokio::test]
@@ -541,4 +546,247 @@ async fn duplicati_sleeps_while_the_module_is_off() {
     assert!(t.s.due().await.unwrap().is_empty());
     t.s.set_module("backup", true).await.unwrap();
     assert_eq!(t.s.due().await.unwrap(), [i]);
+}
+
+// --- 1.0.1: vergangene Beobachtungen, Zeitstempel, zufällige Container-MACs ---
+
+const HOUR: i64 = 3600 * 1000;
+
+/// Lokal verwaltete MAC wie bei Docker ab Version 28, je Generation eine andere.
+fn random_mac(generation: u8, n: usize) -> String {
+    format!("{:02x}:00:5e:00:53:{n:02x}", [0x4e, 0x52, 0xf2][generation as usize])
+}
+fn app(n: usize, generation: u8) -> Record {
+    ct(&format!("app{n:02}"), "bild", Some(&random_mac(generation, n)), Some((&format!("10.77.20.{}", 100 + n), "lan")))
+}
+fn seen(n: usize, generation: u8) -> Record {
+    client(&random_mac(generation, n), "", &random_mac(generation, n), &format!("10.77.20.{}", 100 + n))
+}
+
+impl T {
+    /// Rückt alle Zeitstempel in die Vergangenheit, als wäre so viel Zeit vergangen.
+    async fn age(&self, ms: i64) {
+        for t in ["source_record SET first_seen = first_seen - {ms}, last_seen = last_seen - {ms}", "address SET first_seen = first_seen - {ms}, last_seen = last_seen - {ms}", "entity SET last_seen = last_seen - {ms}"] {
+            self.s.exec(&format!("UPDATE {}", t.replace("{ms}", &ms.to_string()))).await.unwrap();
+        }
+    }
+    /// Container mit aktuellen MACs und aktuellen Adressen.
+    async fn current(&self) -> (usize, Vec<String>, Vec<String>) {
+        let inv = self.inv().await;
+        let l: Vec<&Entity> = inv.entities.iter().filter(|e| e.kind == "container").collect();
+        let mut macs: Vec<String> = l.iter().flat_map(|e| e.interfaces.iter().filter(|i| i.reported).filter_map(|i| i.mac.clone())).collect();
+        let mut ips: Vec<String> = l.iter().flat_map(|e| e.addresses().filter(|a| a.state == "observed").map(|a| a.ip.to_string())).collect();
+        macs.sort();
+        macs.dedup();
+        ips.sort();
+        ips.dedup();
+        (l.len(), macs, ips)
+    }
+}
+
+#[tokio::test]
+async fn macvlan_containers_recreated_with_new_macs() {
+    for unraid_first in [true, false] {
+        let t = T::new().await;
+        let (a, b) = (t.integration("unraid", "Fels", json!({})).await, t.integration("unifi", "Netz", json!({})).await);
+        let macs_of = |changed: u8| -> Vec<u8> { (0..44).map(|n| if n < 10 { changed } else { 0 }).collect() };
+        let unraid = |g: &[u8]| [host()].into_iter().chain((0..44).map(|n| app(n, g[n]))).collect::<Vec<_>>();
+        let unifi = |g: &[u8], old_too: bool| {
+            let mut l = vec![client(HOST_MAC, "fels", HOST_MAC, "10.77.20.10")];
+            l.extend((0..44).map(|n| seen(n, g[n])));
+            if old_too {
+                l.extend((0..10).map(|n| seen(n, 0)));
+            }
+            l
+        };
+        // 1. bis 4.: 44 Container, beide Quellen, zusammengeführt.
+        t.sync(a, unraid(&macs_of(0))).await;
+        t.sync(b, unifi(&macs_of(0), false)).await;
+        let (n, macs, ips) = t.current().await;
+        assert_eq!((t.count().await, n, macs.len(), ips.len()), (45, 44, 44, 44));
+        assert!(t.inv().await.conflicts().is_empty(), "{:?}", t.inv().await.conflicts());
+        // Manuelle Angaben an einem Container.
+        let x = t.get("app03").await.id;
+        t.s.update_entity(x, serde_json::from_value(json!({"set": {"description": "von Hand", "location": "Keller"}, "tags": ["wichtig"]})).unwrap()).await.unwrap();
+        t.age(HOUR).await;
+        // 5. bis 7.: zehn Container neu erstellt, gleiche Adresse, neue MAC. UniFi meldet eine Weile alte und neue Clients.
+        let next = macs_of(1);
+        if unraid_first {
+            t.sync(a, unraid(&next)).await;
+            t.sync(b, unifi(&next, true)).await;
+        } else {
+            t.sync(b, unifi(&next, true)).await;
+            t.sync(a, unraid(&next)).await;
+        }
+        // 8. und 9.: Die alten Clients fehlen in vollständigen Antworten, weitere Läufe in beiden Reihenfolgen.
+        t.age(HOUR).await;
+        for _ in 0..3 {
+            t.sync(b, unifi(&next, false)).await;
+            t.sync(a, unraid(&next)).await;
+        }
+        // 10.: Ergebnis.
+        let label = if unraid_first { "Unraid zuerst" } else { "UniFi zuerst" };
+        let (n, macs, ips) = t.current().await;
+        assert_eq!((t.count().await, n, macs.len(), ips.len()), (45, 44, 44, 44), "{label}: {:?}", t.history().await);
+        let inv = t.inv().await;
+        assert!(inv.conflicts().is_empty(), "{label}: {:?}", inv.conflicts());
+        let e = t.get("app03").await;
+        assert_eq!((e.id, e.description.as_deref(), e.location.as_deref(), e.tags.len()), (x, Some("von Hand"), Some("Keller"), 1), "{label}");
+        // Die alte MAC bleibt als zuletzt gesehen nachvollziehbar, mit ihrem alten Zeitstempel.
+        let old = e.interfaces.iter().find(|i| i.mac.as_deref() == Some(random_mac(0, 3).as_str())).expect("alte MAC");
+        let a0 = &old.addresses[0];
+        assert!(!old.reported && a0.state == "historical" && a0.last_seen.unwrap() < nodus_store::now() - HOUR / 2, "{label}: {old:?}");
+        assert!(e.main_address().is_some_and(|m| m.state == "observed"));
+        assert!(t.cases().await.is_empty(), "{label}: {:?}", t.cases().await);
+    }
+}
+
+#[tokio::test]
+async fn timestamps_only_for_what_a_source_saw() {
+    let t = T::new().await;
+    let (a, b) = (t.integration("unraid", "Fels", json!({})).await, t.integration("unifi", "Netz", json!({})).await);
+    t.sync(a, vec![host(), app(1, 0)]).await;
+    t.sync(b, vec![seen(1, 0), client("x", "Funk", "00:00:5e:00:53:61", "10.77.20.61")]).await;
+    // Der alte Client verschwindet, der Container bekommt eine neue MAC.
+    t.sync(a, vec![host(), app(1, 1)]).await;
+    for _ in 0..2 {
+        t.sync(b, vec![seen(1, 1), client("x", "Funk", "00:00:5e:00:53:61", "10.77.20.61")]).await;
+    }
+    t.age(2 * HOUR).await;
+    let when = async |name: &str, mac: &str| t.get(name).await.interfaces.iter().find(|i| i.mac.as_deref() == Some(mac)).map(|i| i.addresses[0].last_seen.unwrap()).unwrap();
+    let before = nodus_store::now() - HOUR;
+    // Unvollständiger Lauf: nur was er enthält, wird aufgefrischt.
+    let rev = t.s.revision();
+    t.s.apply(b, Snapshot { records: vec![], complete: Default::default(), ..Default::default() }).await.unwrap();
+    assert!(when("Funk", "00:00:5e:00:53:61").await < before);
+    assert_eq!(t.s.revision(), rev);
+    let mut other = app(2, 0);
+    other.set("name", "app02");
+    t.s.apply(a, Snapshot { records: vec![host(), app(1, 1), other], complete: ["host"].into(), ..Default::default() }).await.unwrap();
+    t.age(2 * HOUR).await;
+    t.s.apply(a, Snapshot { records: vec![host(), app(1, 1)], complete: ["host"].into(), ..Default::default() }).await.unwrap();
+    assert!(when("app01", &random_mac(1, 1)).await > before);
+    assert!(when("app02", &random_mac(0, 2)).await < before, "fehlt im unvollständigen Lauf");
+    t.age(2 * HOUR).await;
+    // Unraid sieht seinen Container: dessen Adresse wird frisch, die alte UniFi-Beobachtung desselben Eintrags nicht.
+    t.sync(a, vec![host(), app(1, 1)]).await;
+    assert_ne!(t.s.revision(), rev, "neue Zeitstempel verwerfen die Momentaufnahme");
+    assert!(when("app01", &random_mac(1, 1)).await > before);
+    assert!(when("app01", &random_mac(0, 1)).await < before);
+    assert!(when("Funk", "00:00:5e:00:53:61").await < before);
+    // UniFi frischt nur seine eigenen Clients auf.
+    t.sync(b, vec![seen(1, 1), client("x", "Funk", "00:00:5e:00:53:61", "10.77.20.61")]).await;
+    assert!(when("Funk", "00:00:5e:00:53:61").await > before);
+    assert!(when("app01", &random_mac(0, 1)).await < before);
+}
+
+#[tokio::test]
+async fn real_conflicts_stay_and_reuse_does_not() {
+    let t = T::new().await;
+    let u = t.integration("unifi", "Netz", json!({})).await;
+    let (a, b) = ("00:00:5e:00:53:71", "00:00:5e:00:53:72");
+    // Zwei Geräte melden sich gleichzeitig mit derselben Adresse.
+    t.sync(u, vec![client("1", "Eins", a, "10.77.20.50"), client("2", "Zwei", b, "10.77.20.50")]).await;
+    let inv = t.inv().await;
+    assert_eq!((inv.conflicts().len(), inv.conflicts()[0].kind), (1, ConflictKind::Current));
+    // Ein Container mit fester Adresse und ein fremdes Gerät: ebenfalls.
+    let r = t.integration("unraid", "Fels", json!({})).await;
+    t.sync(r, vec![host(), app(5, 0)]).await;
+    t.sync(u, vec![client("1", "Eins", a, "10.77.20.50"), client("2", "Zwei", b, "10.77.20.50"), client("3", "Drei", "00:00:5e:00:53:73", "10.77.20.105")]).await;
+    let inv = t.inv().await;
+    assert_eq!(inv.conflicts().iter().filter(|c| c.kind == ConflictKind::Current).count(), 2, "{:?}", inv.conflicts());
+
+    // Nacheinander dieselbe dynamische Adresse: kein Konflikt, das erste Gerät ist nur zuletzt gesehen.
+    let t = T::new().await;
+    let u = t.integration("unifi", "Netz", json!({})).await;
+    t.sync(u, vec![client("1", "Eins", a, "10.77.20.50")]).await;
+    for _ in 0..2 {
+        t.sync(u, vec![]).await;
+    }
+    t.sync(u, vec![client("2", "Zwei", b, "10.77.20.50")]).await;
+    assert!(t.inv().await.conflicts().is_empty());
+    assert_eq!(t.get("Eins").await.addresses().next().unwrap().state, "historical");
+    // Übergabe im selben Lauf: Das erste fehlt erstmals, ist also nicht mehr bestätigt.
+    let t2 = T::new().await;
+    let u2 = t2.integration("unifi", "Netz", json!({})).await;
+    t2.sync(u2, vec![client("1", "Eins", a, "10.77.20.50")]).await;
+    t2.sync(u2, vec![client("2", "Zwei", b, "10.77.20.50")]).await;
+    assert!(t2.inv().await.conflicts().is_empty(), "{:?}", t2.inv().await.conflicts());
+    // Kommt das erste zurück, während das zweite die Adresse hat, ist es wieder ein Konflikt.
+    t.sync(u, vec![client("1", "Eins", a, "10.77.20.50"), client("2", "Zwei", b, "10.77.20.50")]).await;
+    assert_eq!(t.inv().await.conflicts()[0].kind, ConflictKind::Current);
+}
+
+#[tokio::test]
+async fn host_mac_stays_with_the_host() {
+    // Ein einzelner ipvlan-Container, für den die Quelle die MAC des Hosts meldet.
+    let t = T::new().await;
+    let (a, b) = (t.integration("unraid", "Fels", json!({})).await, t.integration("unifi", "Netz", json!({})).await);
+    t.sync(b, vec![client(HOST_MAC, "fels", HOST_MAC, "10.77.20.10")]).await;
+    for _ in 0..2 {
+        t.sync(a, vec![host(), ct("kapsel", "bild", Some(HOST_MAC), Some(("10.77.20.120", "lan")))]).await;
+    }
+    assert_eq!(t.get("Fels").await.sources.len(), 2);
+}
+
+#[tokio::test]
+async fn container_in_two_networks() {
+    let t = T::new().await;
+    t.s.save_network(None, NetworkInput { cidr: "10.77.30.0/24".into(), name: "Dienste".into(), vlan: Some(30), description: None, gateway: None, domain: None }).await.unwrap();
+    let (a, b) = (t.integration("unraid", "Fels", json!({})).await, t.integration("unifi", "Netz", json!({})).await);
+    let (m1, m2) = (random_mac(0, 0x21), random_mac(1, 0x21));
+    let mut c = ct("tor", "bild", Some(&m1), Some(("10.77.20.21", "lan")));
+    c.interfaces.push(ifc(Some(&m2), Some(("10.77.30.21", "lan"))));
+    for _ in 0..2 {
+        t.sync(b, vec![client(&m1, "", &m1, "10.77.20.21"), client(&m2, "", &m2, "10.77.30.21")]).await;
+        t.sync(a, vec![host(), c.clone()]).await;
+    }
+    let e = t.get("tor").await;
+    assert_eq!((t.count().await, e.interfaces.len(), e.sources.len()), (2, 2, 2));
+    assert!(t.inv().await.conflicts().is_empty());
+}
+
+#[tokio::test]
+async fn existing_data_is_reconciled_on_start() {
+    let t = T::new().await;
+    let (a, b) = (t.integration("unraid", "Fels", json!({})).await, t.integration("unifi", "Netz", json!({})).await);
+    t.sync(a, (0..3).map(|n| app(n, 0)).chain([host()]).collect()).await;
+    t.sync(b, (0..3).map(|n| seen(n, 0)).collect()).await;
+    t.sync(a, (0..3).map(|n| app(n, 1)).chain([host()]).collect()).await;
+    t.sync(b, (0..3).map(|n| seen(n, 1)).chain((0..3).map(|n| seen(n, 0))).collect()).await;
+    for _ in 0..2 {
+        t.sync(b, (0..3).map(|n| seen(n, 1)).collect()).await;
+    }
+    let x = t.get("app01").await.id;
+    t.s.update_entity(x, serde_json::from_value(json!({"set": {"description": "von Hand"}})).unwrap()).await.unwrap();
+    // So sah eine Datenbank aus 1.0.0 aus: alles Beobachtete aktuell, ohne Herkunft, ein Client beim falschen Container.
+    let wrong = t.get("app02").await.id;
+    t.s.exec(&format!(
+        "UPDATE address SET state = 'observed', record_id = NULL WHERE interface_id IN (SELECT id FROM interface WHERE origin = 'sync'); UPDATE interface SET present = 1; DELETE FROM setting WHERE key = 'derived'; \
+         UPDATE source_record SET entity_id = {wrong}, link_level = 'certain' WHERE record_type = 'client' AND external_key = '{}'",
+        random_mac(1, 0)
+    ))
+    .await
+    .unwrap();
+    t.s.close().await;
+    let s = Store::open(t.dir.path()).await.unwrap();
+    let inv = s.inventory().await.unwrap();
+    assert!(inv.conflicts().is_empty(), "{:?}", inv.conflicts());
+    let get = |n: &str| inv.entities.iter().find(|e| e.name == n).unwrap().clone();
+    assert_eq!(get("app00").sources.len(), 2, "der Client gehört wieder zu seinem Container");
+    assert_eq!(get("app01").description.as_deref(), Some("von Hand"));
+    let past = |e: &Entity| e.addresses().filter(|a| a.state == "historical").count();
+    assert_eq!((past(&get("app00")), past(&get("app01")), inv.entities.len()), (1, 1, 4));
+    // Wiederholbar: ein zweiter, erzwungener Neuaufbau ändert nichts.
+    let shape = async |s: &Store| {
+        let inv = s.inventory().await.unwrap();
+        let mut v: Vec<String> = inv.entities.iter().flat_map(|e| e.interfaces.iter().flat_map(move |i| i.addresses.iter().map(move |a| format!("{} {:?} {} {} {:?}", e.name, i.mac, a.ip, a.state, a.last_seen)))).collect();
+        v.sort();
+        (v, s.changes(ChangeQuery { limit: Some(500), ..Default::default() }).await.unwrap().len())
+    };
+    let first = shape(&s).await;
+    s.exec("DELETE FROM setting WHERE key = 'derived'").await.unwrap();
+    s.close().await;
+    let s = Store::open(t.dir.path()).await.unwrap();
+    assert_eq!(shape(&s).await, first);
 }

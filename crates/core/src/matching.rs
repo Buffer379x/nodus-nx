@@ -1,5 +1,5 @@
 //! Zuordnung eines Quelldatensatzes zu einem Eintrag. Regeln: docs/SYNCHRONIZATION.md.
-use crate::{mac, Entity, Id, Inventory, Record};
+use crate::{mac, Entity, Id, Interface, Inventory, Record};
 use serde::Serialize;
 use std::{collections::HashSet, net::IpAddr};
 
@@ -131,12 +131,14 @@ pub fn decide(inv: &Inventory, r: &Record, c: &Context) -> Decision {
 fn judge(inv: &Inventory, e: &Entity, r: &Record, c: &Context, k: &Seek) -> Option<Match> {
     let name = k.name;
     let same_name = [Some(e.name.as_str()), e.hostname.as_deref()].into_iter().flatten().any(|n| k.names.iter().any(|x| same(host_part(n), x)) || (!name.is_empty() && same(n, &k.norm)));
-    let shared_ip: Option<IpAddr> = k.ips.iter().copied().find(|ip| e.addresses().any(|a| a.ip == *ip && a.scope == "lan"));
+    // Eine vergangene Adresse ist kein Merkmal mehr.
+    let shared_ip: Option<IpAddr> = k.ips.iter().copied().find(|ip| e.addresses().any(|a| a.ip == *ip && a.scope == "lan" && a.state != crate::state::HISTORICAL));
     let same_net = e.addresses().filter_map(|a| a.network).any(|n| k.nets.contains(&n));
-    let mac = r.macs().find(|m| e.interfaces.iter().any(|i| i.mac.as_deref() == Some(m)));
+    let mac = r.macs().find(|m| e.interfaces.iter().any(|i| holds(i, m)));
     // Eine MAC, die bei mehreren Einträgen steht, beweist nichts.
-    let unique = |m: &str| !inv.entities.iter().any(|x| x.archived_at.is_none() && x.id != e.id && Some(x.id) != c.own && x.interfaces.iter().any(|i| i.mac.as_deref() == Some(m)));
-    let reported = |m: &str| e.interfaces.iter().any(|i| i.mac.as_deref() == Some(m) && i.origin == "sync");
+    let unique = |m: &str| !inv.entities.iter().any(|x| x.archived_at.is_none() && x.id != e.id && Some(x.id) != c.own && x.interfaces.iter().any(|i| holds(i, m)));
+    // Eine Quelle meldet die MAC derzeit an diesem Eintrag, etwa Unraid für seinen Container.
+    let reported = |m: &str| e.interfaces.iter().any(|i| i.mac.as_deref() == Some(m) && i.reported);
 
     let mut reasons = vec![];
     let mut against = vec![];
@@ -284,6 +286,11 @@ fn judge(inv: &Inventory, e: &Entity, r: &Record, c: &Context, k: &Seek) -> Opti
     Some(Match { entity: e.id, level, reasons, against })
 }
 
+/// Trägt die Schnittstelle diese MAC als Merkmal? Dokumentiertes und aktuell Gemeldetes zählt. Eine vergangene zufällige MAC nicht mehr: Docker vergibt sie neu, ältere Versionen sogar aus der Adresse abgeleitet.
+fn holds(i: &Interface, m: &str) -> bool {
+    i.mac.as_deref() == Some(m) && (i.origin == "manual" || i.reported || mac::class(m) == "global")
+}
+
 fn similar(a: &str, b: &str) -> bool {
     let (a, b) = (norm(a), norm(b));
     a == b || (a.len() >= 4 && b.contains(&a)) || (b.len() >= 4 && a.contains(&b))
@@ -409,7 +416,31 @@ mod tests {
         // Steht die MAC als Beobachtung am Gast, ist sie ein Beweis.
         a.interfaces[0].mac = Some(V.into());
         a.interfaces[0].origin = "sync".into();
+        a.interfaces[0].reported = true;
         assert_eq!(link(d(vec![a], &rec("client", "desktop-x", Some(V), None), &Context::default())), Some((1, Level::Certain)));
+    }
+
+    #[test]
+    fn container_macs_count_while_reported() {
+        // Docker 28 und neuer: zufällige, lokal verwaltete MAC an einem macvlan-Container.
+        const R: &str = "4e:00:5e:00:53:07";
+        let r = rec("client", "", Some(R), Some("10.77.1.7"));
+        let guest = |reported: bool, origin: &str| {
+            let mut x = e(1, "container", "medien", Some(R), Some("10.77.1.7"));
+            (x.interfaces[0].reported, x.interfaces[0].origin) = (reported, origin.into());
+            x
+        };
+        // Unraid meldet sie gerade: eindeutig, auch wenn der Eintrag schon einen alten Client trägt.
+        let c = Context { taken: [1].into(), ..Default::default() };
+        assert_eq!(link(d(vec![guest(true, "sync")], &r, &c)), Some((1, Level::Certain)));
+        // Von Hand dokumentiert und von Unraid bestätigt: ebenso.
+        assert_eq!(link(d(vec![guest(true, "manual")], &r, &c)), Some((1, Level::Certain)));
+        // Nur noch zuletzt gesehen: kein Merkmal mehr, die Adresse allein auch nicht.
+        assert_eq!(d(vec![guest(false, "sync")], &r, &c), Decision::Nothing);
+        // Eine vergangene MAC an einem anderen Eintrag macht die aktuelle nicht mehrdeutig.
+        let mut old = guest(false, "sync");
+        old.id = 2;
+        assert_eq!(link(d(vec![guest(true, "sync"), old], &r, &c)), Some((1, Level::Certain)));
     }
 
     #[test]

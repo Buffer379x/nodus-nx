@@ -7,19 +7,19 @@ use crate::{
 use nodus_core::{
     ip, locate,
     matching::{decide, Context, Decision, Match},
-    Cidr, Id, ObsNetwork, Record, Snapshot,
+    state, Cidr, Id, ObsNetwork, Record, Snapshot, FLUSH_MS,
 };
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use sqlx::Row;
+use sqlx::{Row, SqlitePool};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     net::IpAddr,
 };
 
-/// Zeitstempel unveränderter Datensätze werden höchstens so oft geschrieben.
-const FLUSH_MS: i64 = 15 * 60_000;
+/// Stand der berechneten Schnittstellen und Adressen. Steigt, wenn sich ihre Berechnung ändert; beim Start wird dann alles neu berechnet.
+const DERIVED: &str = "2";
 
 #[derive(Serialize, Default, Debug, PartialEq)]
 pub struct Counts {
@@ -50,6 +50,7 @@ struct Row_ {
     missed: i64,
     entity: Option<i64>,
     level: Option<String>,
+    last_seen: i64,
 }
 
 /// Läufe, nach denen ein fehlender Datensatz als verschwunden gilt.
@@ -70,7 +71,7 @@ impl Store {
         let source: String = row.get(0);
         let options: Value = serde_json::from_str(row.get(1)).unwrap_or_default();
         let mut guard: BTreeMap<String, i64> = serde_json::from_str(row.get(2)).unwrap_or_default();
-        let mut s = Sync { tx, integration, source, options, at, counts: Counts { records: snap.records.len(), ..Default::default() }, dirty: BTreeSet::new(), fresh: BTreeSet::new() };
+        let mut s = Sync { tx, integration, source, options, at, counts: Counts { records: snap.records.len(), ..Default::default() }, dirty: BTreeSet::new(), fresh: BTreeSet::new(), due: vec![], stale: false };
 
         let mut known: HashMap<(String, String), Row_> = s.rows().await?.into_iter().map(|r| ((r.kind.clone(), r.key.clone()), r)).collect();
         let mut seen = HashSet::new();
@@ -103,16 +104,19 @@ impl Store {
         }
         sqlx::query("UPDATE integration SET guard = ? WHERE id = ?").bind(serde_json::to_string(&guard)?).bind(integration).execute(&mut *s.tx).await?;
         s.networks(&snap.networks).await?;
+        // Erst Clients zu ihren Gästen, damit kein Container einem Client-Eintrag folgt, der nur aus seiner neuen MAC besteht.
+        s.owners().await?;
         s.link().await?;
         s.settle().await?;
-        s.flush().await?;
+        let flushed = s.flush().await?;
         if let Some(jobs) = &snap.jobs {
             s.counts.records += jobs.len();
             s.counts.jobs = crate::jobs::apply(&mut s.tx, integration, jobs).await?;
         }
-        let changed = s.counts.jobs + s.counts.created + s.counts.changed + s.counts.linked + s.counts.cases + s.counts.gone + s.counts.networks > 0;
+        let changed = s.stale || s.counts.jobs + s.counts.created + s.counts.changed + s.counts.linked + s.counts.cases + s.counts.gone + s.counts.networks > 0;
         s.tx.commit().await?;
-        if changed {
+        // Auch neue Zeitstempel verwerfen die Momentaufnahme, sonst zeigt sie veraltete Beobachtungen.
+        if changed || flushed {
             self.touched();
         }
         Ok(s.counts)
@@ -161,14 +165,18 @@ struct Sync {
     dirty: BTreeSet<i64>,
     /// In diesem Lauf entstanden oder neu verbunden: kein Vergleich mit vorher.
     fresh: BTreeSet<i64>,
+    /// Unverändert wieder gesehen, Zeitstempel fällig.
+    due: Vec<i64>,
+    /// Ein Datensatz fehlt erstmals oder ist nach einem Fehlen zurück: Beobachtungen sind anders aktuell als vorher.
+    stale: bool,
 }
 
 impl Sync {
     async fn rows(&mut self) -> Result<Vec<Row_>> {
-        let rows = sqlx::query("SELECT id, record_type, external_key, attrs_hash, present, missed, entity_id, link_level FROM source_record WHERE integration_id = ?").bind(self.integration).fetch_all(&mut *self.tx).await?;
+        let rows = sqlx::query("SELECT id, record_type, external_key, attrs_hash, present, missed, entity_id, link_level, last_seen FROM source_record WHERE integration_id = ?").bind(self.integration).fetch_all(&mut *self.tx).await?;
         Ok(rows
             .iter()
-            .map(|r| Row_ { id: r.get(0), kind: r.get(1), key: r.get(2), hash: r.get(3), present: r.get(4), missed: r.get(5), entity: r.get(6), level: r.get(7) })
+            .map(|r| Row_ { id: r.get(0), kind: r.get(1), key: r.get(2), hash: r.get(3), present: r.get(4), missed: r.get(5), entity: r.get(6), level: r.get(7), last_seen: r.get(8) })
             .collect())
     }
 
@@ -201,7 +209,13 @@ impl Sync {
             }
             Some(o) if o.missed > 0 => {
                 sqlx::query("UPDATE source_record SET missed = 0, last_seen = ? WHERE id = ?").bind(self.at).bind(o.id).execute(&mut *self.tx).await?;
+                self.due.push(o.id);
+                if let Some(e) = o.entity {
+                    self.dirty.insert(e);
+                    self.stale = true;
+                }
             }
+            Some(o) if o.last_seen <= self.at - FLUSH_MS => self.due.push(o.id),
             Some(_) => {}
         }
         Ok(())
@@ -227,6 +241,12 @@ impl Sync {
         let gone = missed >= patience(&r.kind);
         sqlx::query("UPDATE source_record SET missed = ?, present = ? WHERE id = ?").bind(missed).bind(!gone).bind(r.id).execute(&mut *self.tx).await?;
         if !gone {
+            if r.missed == 0
+                && let Some(e) = r.entity
+            {
+                self.dirty.insert(e);
+                self.stale = true;
+            }
             return Ok(());
         }
         self.counts.gone += 1;
@@ -373,7 +393,9 @@ impl Sync {
     async fn absorb(&mut self, from: i64, into: i64) -> Result<()> {
         let kids: Vec<i64> = sqlx::query_scalar("SELECT id FROM entity WHERE host_id = ?").bind(from).fetch_all(&mut *self.tx).await?;
         sqlx::query("UPDATE field_override SET value = ? WHERE field = 'host' AND value = ?").bind(into.to_string()).bind(from.to_string()).execute(&mut *self.tx).await?;
-        sqlx::query("UPDATE interface SET uplink_entity_id = ? WHERE uplink_entity_id = ?").bind(into).bind(from).execute(&mut *self.tx).await?;
+        // Kein Eintrag läuft auf sich selbst.
+        sqlx::query("DELETE FROM field_override WHERE entity_id = ? AND field = 'host' AND value = ?").bind(into).bind(into.to_string()).execute(&mut *self.tx).await?;
+        sqlx::query("UPDATE interface SET uplink_entity_id = CASE WHEN entity_id = ?1 THEN NULL ELSE ?1 END WHERE uplink_entity_id = ?2").bind(into).bind(from).execute(&mut *self.tx).await?;
         sqlx::query("UPDATE change SET entity_id = ? WHERE entity_id = ?").bind(into).bind(from).execute(&mut *self.tx).await?;
         sqlx::query("DELETE FROM entity WHERE id = ?").bind(from).execute(&mut *self.tx).await?;
         self.dirty.remove(&from);
@@ -441,22 +463,144 @@ impl Sync {
                 }
             }
         }
+        // Hosts nach ihren Gästen noch einmal: Welche Adressen ihren Gästen gehören, kann sich geändert haben.
+        let hosts: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT host_id FROM entity WHERE host_id IS NOT NULL AND id IN (SELECT value FROM json_each(?))").bind(serde_json::to_string(&self.dirty)?).fetch_all(&mut *self.tx).await?;
+        for h in hosts {
+            rebuild(&mut self.tx, h, None, self.at).await?;
+        }
         Ok(())
     }
 
-    /// Zeitstempel gesammelt schreiben statt bei jedem Lauf.
-    async fn flush(&mut self) -> Result<()> {
-        let old = self.at - FLUSH_MS;
-        let ids: Vec<(i64, Option<i64>)> = sqlx::query("SELECT id, entity_id FROM source_record WHERE integration_id = ? AND present = 1 AND missed = 0 AND last_seen <= ?").bind(self.integration).bind(old).fetch_all(&mut *self.tx).await?.iter().map(|r| (r.get(0), r.get(1))).collect();
-        for (id, e) in ids {
-            sqlx::query("UPDATE source_record SET last_seen = ? WHERE id = ?").bind(self.at).bind(id).execute(&mut *self.tx).await?;
-            if let Some(e) = e {
-                sqlx::query("UPDATE entity SET last_seen = ? WHERE id = ?").bind(self.at).bind(e).execute(&mut *self.tx).await?;
-                sqlx::query("UPDATE address SET last_seen = ? WHERE state = 'observed' AND interface_id IN (SELECT id FROM interface WHERE entity_id = ? AND origin = 'sync')").bind(self.at).bind(e).execute(&mut *self.tx).await?;
+    /// Zeitstempel gesammelt schreiben statt bei jedem Lauf, und nur für Datensätze, die dieser Lauf tatsächlich gesehen hat.
+    /// Eine Adresse frischt nur der Datensatz auf, der sie meldet: Was eine andere Quelle zuletzt sah, bleibt so alt, wie es ist.
+    async fn flush(&mut self) -> Result<bool> {
+        if self.due.is_empty() {
+            return Ok(false);
+        }
+        let records = serde_json::to_string(&self.due)?;
+        sqlx::query("UPDATE source_record SET last_seen = ?1 WHERE id IN (SELECT value FROM json_each(?2))").bind(self.at).bind(&records).execute(&mut *self.tx).await?;
+        // Verbindung erst jetzt lesen: Dieser Lauf kann Datensätze umgehängt haben.
+        sqlx::query("UPDATE entity SET last_seen = ?1 WHERE id IN (SELECT entity_id FROM source_record WHERE id IN (SELECT value FROM json_each(?2)))").bind(self.at).bind(&records).execute(&mut *self.tx).await?;
+        // Je Datensatz die Adressen, die er meldet: Eintrag, MAC und Adresse. Meldet eine zweite Quelle dieselbe Adresse, frischt auch sie die gemeinsame Zeile auf.
+        let mut seen = vec![];
+        for r in sqlx::query("SELECT attrs, entity_id FROM source_record WHERE entity_id IS NOT NULL AND id IN (SELECT value FROM json_each(?1))").bind(&records).fetch_all(&mut *self.tx).await? {
+            let Ok(rec) = serde_json::from_str::<Record>(r.get(0)) else { continue };
+            let e: i64 = r.get(1);
+            for i in &rec.interfaces {
+                for a in i.addresses.iter().filter(|a| a.observed) {
+                    if let Ok(ip) = ip::parse_ip(&a.ip) {
+                        seen.push(serde_json::json!({"e": e, "m": i.mac, "ip": hex(&ip::to_bytes(ip))}));
+                    }
+                }
+            }
+        }
+        sqlx::query(
+            "UPDATE address SET last_seen = ?1 WHERE state = 'observed' AND id IN (SELECT a.id FROM json_each(?2) j JOIN interface i ON i.entity_id = json_extract(j.value, '$.e') AND i.origin = 'sync' AND i.mac IS json_extract(j.value, '$.m') \
+             JOIN address a ON a.interface_id = i.id AND hex(a.ip) = json_extract(j.value, '$.ip'))",
+        )
+        .bind(self.at)
+        .bind(serde_json::to_string(&seen)?)
+        .execute(&mut *self.tx)
+        .await?;
+        Ok(true)
+    }
+
+    /// Unraid und Docker wissen, welche MAC ihr Container oder ihre VM gerade hat. Ein Client mit dieser MAC gehört zum selben Eintrag,
+    /// gleich in welcher Reihenfolge die Quellen abgleichen und wohin er vorher verbunden war. Von Hand Verbundenes und Getrenntes bleibt.
+    async fn owners(&mut self) -> Result<()> {
+        let mut owner: HashMap<String, Option<i64>> = HashMap::new();
+        for r in sqlx::query("SELECT s.attrs, s.entity_id FROM source_record s JOIN entity e ON e.id = s.entity_id WHERE s.record_type IN ('container','vm') AND s.present = 1 AND s.integration_id IN (SELECT id FROM integration WHERE enabled = 1) AND s.missed = 0 AND (e.archived_at IS NULL OR e.archived_by = 'sync')").fetch_all(&mut *self.tx).await? {
+            let Ok(rec) = serde_json::from_str::<Record>(r.get(0)) else { continue };
+            // Nur was gerade läuft, hat seine MAC sicher.
+            if rec.state != "online" {
+                continue;
+            }
+            let e: i64 = r.get(1);
+            for m in rec.macs() {
+                // Dieselbe MAC an mehreren Gästen, etwa bei ipvlan: kein Beweis.
+                owner.entry(m.to_string()).and_modify(|o| if *o != Some(e) { *o = None }).or_insert(Some(e));
+            }
+        }
+        // Die MAC eines Hosts oder Netzwerkgeräts gehört nie einem Gast, auch wenn ein ipvlan-Container sie meldet.
+        for r in sqlx::query_scalar::<_, String>("SELECT s.attrs FROM source_record s WHERE s.record_type IN ('host','device') AND s.present = 1 AND s.integration_id IN (SELECT id FROM integration WHERE enabled = 1)").fetch_all(&mut *self.tx).await? {
+            if let Ok(rec) = serde_json::from_str::<Record>(&r) {
+                for m in rec.macs() {
+                    owner.remove(m);
+                }
+            }
+        }
+        if owner.is_empty() {
+            return Ok(());
+        }
+        let clients = sqlx::query("SELECT s.id, s.attrs, s.entity_id, s.source FROM source_record s WHERE s.record_type = 'client' AND s.present = 1 AND s.integration_id IN (SELECT id FROM integration WHERE enabled = 1) AND s.missed = 0 AND s.entity_id IS NOT NULL AND COALESCE(s.link_level, '') NOT IN ('manual','kept')").fetch_all(&mut *self.tx).await?;
+        for r in clients {
+            let (id, e, source): (i64, i64, String) = (r.get(0), r.get(2), r.get(3));
+            let Ok(rec) = serde_json::from_str::<Record>(r.get(1)) else { continue };
+            // Gehört eine seiner MACs schon diesem Eintrag, bleibt er: kein Hin und Her.
+            if rec.macs().any(|m| owner.get(m) == Some(&Some(e))) {
+                continue;
+            }
+            let Some((m, to)) = rec.macs().find_map(|m| owner.get(m).copied().flatten().map(|o| (m.to_string(), o))) else { continue };
+            // Von Hand dort dokumentiert oder getrennt: die Person entscheidet, „Prüfen" zeigt den doppelten Eintrag.
+            let documented: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM interface WHERE entity_id = ? AND origin = 'manual' AND mac = ?").bind(e).bind(&m).fetch_one(&mut *self.tx).await?;
+            if documented > 0 || self.separate(id).await?.contains(&to) {
+                continue;
+            }
+            let why = format!("MAC {m} gehört laut {} zu diesem Eintrag", nodus_core::source_name(&source_of_guest(&mut self.tx, to).await?));
+            self.set_link(id, Some(to), "certain", Some(&why)).await?;
+            sqlx::query("DELETE FROM match_case WHERE record_id = ? AND state = 'open'").bind(id).execute(&mut *self.tx).await?;
+            self.counts.linked += 1;
+            self.dirty.extend([e, to]);
+            self.unarchive(to).await?;
+            let name = name_of(&mut self.tx, to).await?;
+            note_from(&mut self.tx, &source, Note { entity: Some(to), subject: &name, kind: "linked", field: None, old: None, new: Some(&why), op: None }).await?;
+            let rest: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM source_record WHERE entity_id = ?").bind(e).fetch_one(&mut *self.tx).await?;
+            if rest == 0 && is_auto(&mut self.tx, e).await? {
+                self.absorb(e, to).await?;
             }
         }
         Ok(())
     }
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02X}")).collect()
+}
+
+/// Quelle, die den Gast meldet.
+async fn source_of_guest(tx: &mut Tx, e: i64) -> Result<String> {
+    Ok(sqlx::query_scalar("SELECT source FROM source_record WHERE entity_id = ? AND record_type IN ('container','vm') AND present = 1 LIMIT 1").bind(e).fetch_optional(&mut **tx).await?.unwrap_or_default())
+}
+
+/// Einmal nach einem Update: berechnete Schnittstellen und Adressen aller Einträge neu aufbauen und Clients ihren Gästen zuordnen.
+/// Wiederholbar, Manuelles bleibt unberührt, der Verlauf erhält keine Einträge für die Neuberechnung. Vorher sichert `Store::open` die Datenbank.
+pub(crate) async fn reconcile(pool: &SqlitePool) -> Result<()> {
+    let done: Option<String> = sqlx::query_scalar("SELECT value FROM setting WHERE key = 'derived'").fetch_optional(pool).await?;
+    if done.as_deref() == Some(DERIVED) {
+        return Ok(());
+    }
+    let tx = pool.begin().await?;
+    let mut s = Sync { tx, integration: 0, source: String::new(), options: Value::Null, at: now(), counts: Counts::default(), dirty: BTreeSet::new(), fresh: BTreeSet::new(), due: vec![], stale: false };
+    s.owners().await?;
+    let all: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT entity_id FROM source_record WHERE entity_id IS NOT NULL").fetch_all(&mut *s.tx).await?;
+    s.dirty.extend(all);
+    let mut list: Vec<i64> = s.dirty.iter().copied().collect();
+    let mut guest = HashMap::new();
+    for &e in &list {
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM source_record WHERE entity_id = ? AND record_type IN ('host','device')").bind(e).fetch_one(&mut *s.tx).await?;
+        guest.insert(e, n == 0);
+    }
+    list.sort_by_key(|e| (guest[e], *e));
+    // Zweimal: Im ersten Durchgang sehen Hosts noch die alten Zeilen ihrer Gäste.
+    for e in list.iter().chain(&list) {
+        if sqlx::query_scalar::<_, i64>("SELECT id FROM entity WHERE id = ?").bind(e).fetch_optional(&mut *s.tx).await?.is_some() {
+            rebuild(&mut s.tx, *e, None, s.at).await?;
+        }
+    }
+    sqlx::query("INSERT INTO setting (key, value) VALUES ('derived', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(DERIVED).execute(&mut *s.tx).await?;
+    s.tx.commit().await?;
+    tracing::info!(entries = list.len(), moved = s.counts.linked, "Beobachtungen neu berechnet");
+    Ok(())
 }
 
 /// Offener Vorschlag: gehört dieser Datensatz zu jenem Eintrag?
@@ -514,7 +658,8 @@ impl Store {
 pub(crate) async fn is_auto(tx: &mut Tx, e: i64) -> Result<bool> {
     let n: i64 = sqlx::query_scalar(
         "SELECT (SELECT COUNT(*) FROM field_override WHERE entity_id = ?1) + (SELECT COUNT(*) FROM interface WHERE entity_id = ?1 AND origin = 'manual') + (SELECT COUNT(*) FROM entity_tag WHERE entity_id = ?1) \
-         + (SELECT COUNT(*) FROM custom_value WHERE entity_id = ?1) + (SELECT COUNT(*) FROM entity WHERE merged_into = ?1) + (SELECT COUNT(*) FROM source_record WHERE entity_id = ?1 AND link_level IN ('manual','kept'))",
+         + (SELECT COUNT(*) FROM custom_value WHERE entity_id = ?1) + (SELECT COUNT(*) FROM entity WHERE merged_into = ?1) + (SELECT COUNT(*) FROM source_record WHERE entity_id = ?1 AND link_level IN ('manual','kept')) \
+         + (SELECT COUNT(*) FROM backup_job_entity WHERE entity_id = ?1) + (SELECT COUNT(*) FROM match_case WHERE entity_id = ?1 AND state = 'separate')",
     )
     .bind(e)
     .fetch_one(&mut **tx)
@@ -563,7 +708,7 @@ async fn view(tx: &mut Tx, e: i64) -> Result<View> {
 pub(crate) async fn rebuild(tx: &mut Tx, e: i64, log: Option<&str>, at: i64) -> Result<()> {
     let before = view(tx, e).await?;
     resolve_entity(tx, e).await?;
-    let rows = sqlx::query("SELECT integration_id, record_type, attrs, present, first_seen, last_seen, id, link_level FROM source_record WHERE entity_id = ? ORDER BY CASE source WHEN 'unraid' THEN 0 WHEN 'docker' THEN 1 ELSE 2 END, present DESC, id").bind(e).fetch_all(&mut **tx).await?;
+    let rows = sqlx::query("SELECT integration_id, record_type, attrs, present, first_seen, last_seen, id, link_level, missed FROM source_record WHERE entity_id = ? ORDER BY present DESC, CASE source WHEN 'unraid' THEN 0 WHEN 'docker' THEN 1 ELSE 2 END, id").bind(e).fetch_all(&mut **tx).await?;
     let nets = network::list(tx).await?;
 
     let mut first: HashMap<IpAddr, i64> = HashMap::new();
@@ -575,23 +720,27 @@ pub(crate) async fn rebuild(tx: &mut Tx, e: i64, log: Option<&str>, at: i64) -> 
     sqlx::query("DELETE FROM interface WHERE entity_id = ? AND origin = 'sync'").bind(e).execute(&mut **tx).await?;
     // Adressen der eigenen Container: UniFi meldet sie bei ipvlan unter der MAC des Hosts.
     let mut guests = HashSet::new();
-    for r in sqlx::query("SELECT a.ip FROM address a JOIN interface i ON i.id = a.interface_id JOIN entity x ON x.id = i.entity_id WHERE x.host_id = ? AND a.scope = 'lan'").bind(e).fetch_all(&mut **tx).await? {
+    for r in sqlx::query("SELECT a.ip FROM address a JOIN interface i ON i.id = a.interface_id JOIN entity x ON x.id = i.entity_id WHERE x.host_id = ? AND a.scope = 'lan' AND a.state <> 'historical'").bind(e).fetch_all(&mut **tx).await? {
         guests.extend(ip::from_bytes(r.get(0)));
     }
 
-    let mut made: Vec<(i64, Option<String>, HashSet<IpAddr>)> = vec![];
+    // Je Schnittstelle: Kennung, MAC und ihre Adressen mit Zeile und Rang des Zustands.
+    type Rows = HashMap<IpAddr, (i64, u8, Option<i64>)>;
+    let mut made: Vec<(i64, Option<String>, Rows)> = vec![];
     let mut states: Vec<(String, String, bool)> = vec![];
     let (mut first_seen, mut last_seen): (Option<i64>, Option<i64>) = (None, None);
     let mut open = false;
     for (pos, r) in rows.iter().enumerate() {
         let (integration, kind, present): (i64, String, bool) = (r.get(0), r.get(1), r.get(3));
         let Ok(rec) = serde_json::from_str::<Record>(r.get(2)) else { continue };
-        let seen: i64 = r.get(5);
-        first_seen = first_seen.into_iter().chain([r.get::<i64, _>(4)]).min();
+        let (record, seen, since): (i64, i64, i64) = (r.get(6), r.get(5), r.get(4));
+        // Im letzten vollständigen Lauf enthalten.
+        let current = present && r.get::<i64, _>(8) == 0;
+        first_seen = first_seen.into_iter().chain([since]).min();
         last_seen = last_seen.into_iter().chain([seen]).max();
         states.push((kind.clone(), rec.state.clone(), present));
         if r.get::<Option<&str>, _>(7) == Some("new") && present {
-            open |= sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM match_case WHERE record_id = ? AND state = 'open'").bind(r.get::<i64, _>(6)).fetch_one(&mut **tx).await? > 0;
+            open |= sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM match_case WHERE record_id = ? AND state = 'open'").bind(record).fetch_one(&mut **tx).await? > 0;
         }
         for i in &rec.interfaces {
             let uplink: Option<i64> = match &i.uplink_key {
@@ -601,40 +750,59 @@ pub(crate) async fn rebuild(tx: &mut Tx, e: i64, log: Option<&str>, at: i64) -> 
             let at_hand = made.iter().position(|m| m.1.is_some() && m.1 == i.mac);
             let iid = match at_hand {
                 Some(n) => {
-                    sqlx::query("UPDATE interface SET uplink_entity_id = COALESCE(uplink_entity_id, ?) WHERE id = ?").bind(uplink).bind(made[n].0).execute(&mut **tx).await?;
+                    sqlx::query("UPDATE interface SET uplink_entity_id = COALESCE(uplink_entity_id, ?), present = MAX(present, ?) WHERE id = ?").bind(uplink).bind(current).bind(made[n].0).execute(&mut **tx).await?;
                     n
                 }
                 None => {
-                    let id: i64 = sqlx::query_scalar("INSERT INTO interface (entity_id, position, name, mac, medium, uplink_entity_id, origin) VALUES (?,?,?,?,?,?,'sync') RETURNING id")
+                    let id: i64 = sqlx::query_scalar("INSERT INTO interface (entity_id, position, name, mac, medium, uplink_entity_id, origin, present) VALUES (?,?,?,?,?,?,'sync',?) RETURNING id")
                         .bind(e)
                         .bind(1000 + pos as i64)
                         .bind(&i.name)
                         .bind(&i.mac)
                         .bind(if nodus_core::MEDIA.contains(&i.medium.as_str()) { i.medium.as_str() } else { "other" })
                         .bind(uplink)
+                        .bind(current)
                         .fetch_one(&mut **tx)
                         .await?;
-                    made.push((id, i.mac.clone(), HashSet::new()));
+                    made.push((id, i.mac.clone(), HashMap::new()));
                     made.len() - 1
                 }
             };
             for a in &i.addresses {
                 let Ok(addr) = ip::parse_ip(&a.ip) else { continue };
-                if (kind == "client" && guests.contains(&addr)) || !made[iid].2.insert(addr) {
+                if kind == "client" && guests.contains(&addr) {
                     continue;
                 }
                 let net = if a.scope == "docker_internal" { None } else { locate(&nets, addr) };
-                sqlx::query("INSERT INTO address (interface_id, network_id, ip, scope, assignment, state, first_seen, last_seen) VALUES (?,?,?,?,?,?,?,?)")
+                // Was ein verschwundener Datensatz meldete, ist nur noch zuletzt gesehen, auch eine feste Adresse.
+                // Ein Datensatz, der im letzten Lauf fehlte, zählt weniger als einer, der darin stand; beim Laden gilt seine Adresse als zuletzt gesehen.
+                let (st, rank) = match (present, a.observed) {
+                    (false, _) => (state::HISTORICAL, 0),
+                    (true, false) => (state::CONFIGURED, 1),
+                    (true, true) => (state::OBSERVED, if current { 3 } else { 2 }),
+                };
+                let last = a.observed.then_some(seen);
+                // Meldet ein zweiter Datensatz dieselbe Adresse an derselben Schnittstelle, gilt die stärkere Aussage, bei gleicher die jüngere.
+                if let Some(&(row, had, when)) = made[iid].2.get(&addr) {
+                    if rank > had || (rank == had && last > when) {
+                        sqlx::query("UPDATE address SET state = ?, last_seen = ?, record_id = ? WHERE id = ?").bind(st).bind(last).bind(record).bind(row).execute(&mut **tx).await?;
+                        made[iid].2.insert(addr, (row, rank, last));
+                    }
+                    continue;
+                }
+                let row: i64 = sqlx::query_scalar("INSERT INTO address (interface_id, network_id, ip, scope, assignment, state, first_seen, last_seen, record_id) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id")
                     .bind(made[iid].0)
                     .bind(net)
                     .bind(ip::to_bytes(addr).to_vec())
                     .bind(&a.scope)
                     .bind(&a.assignment)
-                    .bind(if a.observed { "observed" } else { "documented" })
-                    .bind(first.get(&addr).copied().or(a.observed.then_some(at)))
-                    .bind(a.observed.then_some(seen))
-                    .execute(&mut **tx)
+                    .bind(st)
+                    .bind(first.get(&addr).copied().or(a.observed.then_some(if present { at } else { since })))
+                    .bind(last)
+                    .bind(record)
+                    .fetch_one(&mut **tx)
                     .await?;
+                made[iid].2.insert(addr, (row, rank, last));
             }
         }
     }

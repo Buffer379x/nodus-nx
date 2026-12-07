@@ -4,8 +4,8 @@ export interface Row {
   host: number | null; host_name: string | null; up: string | null; category: number | null; location: string | null; seen: number | null; mac: string | null; detail: string | null; url: string | null;
   tags: number[]; flags: string[]; custom?: Record<string, string>; archived: boolean;
 }
-export interface Address { id: number; ip: string; network: number | null; network_auto: boolean; scope: string; assignment: string; state: string; origin: string; deviates: boolean; last_seen: number | null }
-export interface Interface { id: number; name: string | null; mac: string | null; mac_class: string | null; medium: string; uplink: number | null; uplink_detail: string | null; origin: string; addresses: Address[] }
+export interface Address { id: number; ip: string; network: number | null; network_auto: boolean; scope: string; assignment: string; state: string; origin: string; deviates: boolean; source: string | null; first_seen: number | null; last_seen: number | null }
+export interface Interface { id: number; name: string | null; mac: string | null; mac_class: string | null; medium: string; uplink: number | null; uplink_detail: string | null; origin: string; reported: boolean; addresses: Address[] }
 export interface Entity {
   id: number; kind: string; name: string; category: number | null; host: number | null; hostname: string | null; vendor: string | null; model: string | null; os: string | null; location: string | null;
   description: string | null; url: string | null; image: string | null; netmode: string | null; ports: string | null; status: string; last_seen: number | null; created_at: number; archived_at: number | null;
@@ -25,13 +25,13 @@ export interface GroupData { host: Ref | null; items: GroupItem[] }
 export interface TrailOf { entity?: number; children?: boolean; text?: string; title?: string }
 export interface Detail {
   entity: Entity; row: Row; fields: FieldInfo[]; host: Ref | null; children: Ref[]; attached: { entity: Ref; detail: string | null; medium: string }[]; uplinks: Record<string, Ref>;
-  conflicts: { ip: string; network: number; others: Ref[] }[]; changes: Change[]; documented: Interface[]; links: Link[]; jobs: Job[]; pages: { id: number; title: string; updated_at: number }[];
+  conflicts: { ip: string; network: number; error: boolean; reason: string; others: Ref[] }[]; changes: Change[]; documented: Interface[]; links: Link[]; jobs: Job[]; pages: { id: number; title: string; updated_at: number }[];
 }
 export interface Link { id: number; source: string; integration: string; record_type: string; name: string; present: boolean; level: string | null; reason: string | null; first_seen: number; last_seen: number; extra: Record<string, string> }
 export interface Range { id: number; from: string; to: string; type: 'dhcp' | 'reserved'; label: string | null }
 export interface Network { id: number; domain: string; cidr: string; vlan: number | null; name: string; description: string | null; gateway: string | null; origin: string; ranges: Range[] }
 export interface Member { entity: Ref; ip: string; cell: string; state: string; assignment: string; scope: string; mac: string | null; medium: string; interface: string | null; seen: number | null; up: string | null; interfaces: number }
-export interface NetDetail { network: Network; cells: string[]; first: string; size: number | null; members: Member[]; conflicts: { ip: string; entities: Ref[] }[]; overlaps: { id: number; name: string; cidr: string }[]; gateway_entity: Ref | null }
+export interface NetDetail { network: Network; cells: string[]; first: string; size: number | null; members: Member[]; conflicts: { ip: string; kind: string; error: boolean; entities: Ref[] }[]; overlaps: { id: number; name: string; cidr: string }[]; gateway_entity: Ref | null }
 export interface Named { id: number; name: string; count: number }
 export interface CustomField extends Named { type: string; options: string[] }
 export interface ViewConfig { q: string; sort?: string; desc?: boolean; group?: string; columns?: string[] }
@@ -45,7 +45,8 @@ export interface Tree {
   entities: number; archived: number; review: number; jobs: number; jobs_failed: number; disks: number; pages: { id: number; title: string }[]; views: Named[]; hosts: { entity: Ref; container: number; vm: number; disk: number; other: number }[];
   networks: { id: number; name: string; vlan: number | null; cidr: string; v6: boolean; count: number; conflict: boolean }[];
 }
-export interface ConflictInfo { ip: string; network: number; network_name: string; claims: { entity: Ref; mac: string | null; state: string; seen: number | null }[] }
+export interface ConflictInfo { ip: string; network: number; network_name: string; kind: 'current' | 'documented' | 'potential' | 'duplicate'; error: boolean; reason: string; claims: Claim[] }
+export interface Claim { entity: Ref; mac: string | null; state: string; source: string | null; first: number | null; seen: number | null; involved: boolean }
 export interface Boot { setup: boolean; setup_blocked: string | null; user: string | null; token: string | null; version: string; https: boolean; appearance: Record<string, any> | null; min_password: number }
 export interface Session { id: string; created_at: number; last_used: number; ip: string | null; agent: string | null; current: boolean }
 export interface Backup { name: string; size: number; at: number; kind: string; sha256: string | null }

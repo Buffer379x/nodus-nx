@@ -3,7 +3,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { app, resource } from '../lib/app.svelte';
   import { del } from '../lib/api';
-  import { ASSIGN, CELL, ip4, isV4, MEDIUM, num4, SCOPE, when } from '../lib/format';
+  import { FINDING, ASSIGN, CELL, ip4, isV4, MEDIUM, num4, SCOPE, when } from '../lib/format';
   import { networkForm, rangeForm } from '../lib/forms';
   import { row } from '../lib/rows.svelte';
   import type { Member, NetDetail, Range } from '../lib/types';
@@ -93,7 +93,7 @@
       </div>
     {/if}
     <div class="lst" class:few={!map}>
-      {#each d.conflicts as c}<div class="note dan-b"><b class="dan"><Glyph name="err" />{c.ip} doppelt belegt</b><br />{c.entities.map((x) => x.name).join(' und ')} beanspruchen dieselbe Adresse. <a class="lnk" href="#/pruefen">Konflikt prüfen</a></div>{/each}
+      {#each d.conflicts as c}<div class="note {c.error ? 'dan-b' : 'warn-b'}">{#if c.error}<b class="dan"><Glyph name="err" />{c.ip} {FINDING[c.kind]?.[0]}</b>{:else}<b class="warn">? {c.ip} {FINDING[c.kind]?.[0]}</b>{/if}<br />{c.entities.map((x) => x.name).join(' und ')} beanspruchen dieselbe Adresse. <a class="lnk" href="#/pruefen">{c.error ? 'Konflikt' : 'Hinweis'} prüfen</a></div>{/each}
       {#if !map}<div class="note">{isV4(d.first) ? 'Ein Raster gibt es bis /22.' : 'Für IPv6 gibt es kein Raster.'} Gezeigt werden die bekannten Adressen.</div>{/if}
       {#if lines.length}
         <table><colgroup><col style:width="30px" /><col style:width={map ? '9ch' : '20ch'} /><col /><col class={map ? '' : 'w-m'} style:width="18ch" /><col style:width="5ch" /><col class="w-m" style:width="9ch" /></colgroup>
@@ -102,7 +102,7 @@
             {#if l.r}<tr class="rng"><td></td><td colspan="5">{short(l.r.from)}{l.r.to !== l.r.from ? ' bis ' + short(l.r.to) : ''}&ensp;{l.r.type === 'dhcp' ? 'DHCP-Bereich' : 'reserviert'}{l.r.label ? `: ${l.r.label}` : ''}&ensp;<button class="lnk" onclick={() => rangeForm(id, l.r)}>ändern</button>&ensp;<button class="lnk" onclick={() => removeRange(l.r!)}>entfernen</button></td></tr>
             {:else if l.gw}<tr data-row="a-{n.gateway}" data-ip={n.gateway} use:row><td class="gut"><span class="sw cell gateway"></span></td><td class:n={map}>{short(n.gateway!)}</td><td>Gateway</td><td class="mut" class:w-m={!map}>Gateway</td><td></td><td class="w-m"></td></tr>
             {:else if l.m}{@const m = l.m}
-              <tr class:hot={m.ip === hot} data-row="a-{m.ip}" data-ip={m.ip} data-href="geraet/{m.entity.id}" use:row onclick={() => (picked = m.ip)} onfocus={() => (picked = m.ip)} onmouseenter={() => (hot = m.ip)} onmouseleave={() => (hot = null)}><td class="gut"><span class="sw cell {m.cell}"></span></td><td class:n={map}>{#if map}{short(m.ip)}{:else}<Ip ip={m.ip} />{/if}</td><td title={m.entity.name}><a href="#/geraet/{m.entity.id}" tabindex="-1">{m.entity.name}</a>{#if m.interfaces > 1}<span class="mut">{' ' + (m.interface ?? MEDIUM[m.medium])}</span>{/if}</td><td class={m.cell === 'conflict' ? 'dan' : 'mut'} class:w-m={!map}>{m.scope !== 'lan' ? SCOPE[m.scope] : CELL[m.cell]}</td><td class="st-s" title={m.entity.status_name}><Status status={m.entity.status} name={m.entity.status_name} archived={m.entity.archived} /></td><td class="w-m"><Sources sources={m.entity.sources} /></td></tr>{/if}
+              <tr class:hot={m.ip === hot} data-row="a-{m.ip}" data-ip={m.ip} data-href="geraet/{m.entity.id}" use:row onclick={() => (picked = m.ip)} onfocus={() => (picked = m.ip)} onmouseenter={() => (hot = m.ip)} onmouseleave={() => (hot = null)}><td class="gut"><span class="sw cell {m.cell}"></span></td><td class:n={map}>{#if map}{short(m.ip)}{:else}<Ip ip={m.ip} />{/if}</td><td title={m.entity.name}><a href="#/geraet/{m.entity.id}" tabindex="-1">{m.entity.name}</a>{#if m.interfaces > 1}<span class="mut">{' ' + (m.interface ?? MEDIUM[m.medium])}</span>{/if}</td><td class={m.cell === 'conflict' ? 'dan' : 'mut'} class:w-m={!map}>{m.scope !== 'lan' ? SCOPE[m.scope] : ['conflict', 'gateway', 'archived'].includes(m.cell) ? CELL[m.cell] : (CELL[m.state] ?? CELL[m.cell])}</td><td class="st-s" title={m.entity.status_name}><Status status={m.entity.status} name={m.entity.status_name} archived={m.entity.archived} /></td><td class="w-m"><Sources sources={m.entity.sources} /></td></tr>{/if}
           {/each}</tbody></table>
       {:else}<p class="empty">In diesem Netz ist noch nichts eingetragen. <button class="lnk" onclick={() => (app.entityForm = {})}>Eintrag anlegen</button></p>{/if}
     </div>

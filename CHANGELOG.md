@@ -2,6 +2,22 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.0.1 (07.12.2026)
+
+### Behoben
+- Falsche Adresskonflikte, vor allem bei macvlan-Containern: Was eine Quelle nicht mehr meldet, gilt jetzt als zuletzt gesehen und löst keinen Konflikt mehr aus.
+- Zeitstempel werden nur noch für Datensätze nachgetragen, die ein Lauf tatsächlich enthielt, und nur an den Adressen, die dieser Datensatz meldet. Bisher hielt etwa Unraid eine alte UniFi-Beobachtung desselben Containers künstlich aktuell, und ein unvollständiger Lauf frischte auch Fehlendes auf.
+- Ein Konflikt braucht zwei Beobachtungen, die im selben Zeitraum bestätigt wurden. Der Zeitraum richtet sich nach dem Abgleichintervall statt nach festen 24 Stunden.
+- Container, deren MAC sich bei einem Update ändert (zufällige MACs ab Docker 28), bekommen ihren neuen UniFi-Client unabhängig davon, welche Quelle zuerst abgleicht. Bisher konnte dabei ein doppelter Eintrag entstehen.
+- Neue Zeitstempel aktualisieren die Anzeige.
+
+### Geändert
+- Unter „Prüfen" stehen zu jeder Adresse alle Ansprüche mit Zustand, MAC, Quelle, letzter Bestätigung und Grund. Rot sind nur noch gleichzeitige Konflikte und doppelte Dokumentation. Gelbe Hinweise: möglicher Konflikt, etwa mit der festen Adresse eines gestoppten Containers, und doppelt erfasste Geräte.
+- Adressen haben vier Zustände: beobachtet, zuletzt gesehen, fest eingetragen, dokumentiert.
+
+### Update
+Beim ersten Start sichert Nodus.nx die Datenbank und berechnet Schnittstellen und Adressen aller Einträge einmal neu. Manuelle Angaben bleiben, eine neue Einrichtung ist nicht nötig. Spätestens nach je einem vollständigen Lauf jeder Anbindung sind falsche Konflikte verschwunden. Ablauf: [SYNCHRONIZATION.md](docs/SYNCHRONIZATION.md#nach-einem-update).
+
 ## 1.0.0 (03.12.2026)
 
 ### Hinzugefügt

@@ -28,8 +28,8 @@ erDiagram
 | `entity` | id, kind, category_id, host_id, effektive Werte (name, hostname, vendor, model, os, location, description, url), status, first_seen, last_seen, archived_at, archived_by, merged_into | Ein Eintrag im Inventar. Die effektiven Spalten sind berechnet und dienen Suche und Sortierung |
 | `source_record` | integration_id, record_type, external_key, attrs (JSON), attrs_hash, present, missed, first_seen, last_seen, entity_id, link_level, link_reason | Was genau eine Quelle über ein Objekt sagt |
 | `field_override` | entity_id, field, value, set_at | Manuelle Werte |
-| `interface` | entity_id, mac, mac_class (global, privat, virtuell), medium, name, uplink_entity_id, uplink_detail, origin | Schnittstelle, origin: manual (von Hand) oder sync (bei jeder Änderung aus den Datensätzen neu geschrieben). Angezeigt werden beide zusammengeführt |
-| `address` | interface_id, network_id, ip (16 Byte), family, scope (lan, docker_internal, host_shared), assignment (static, dhcp, unknown), state (observed, documented), first_seen, last_seen | Adresse an einer Schnittstelle |
+| `interface` | entity_id, mac, mac_class (global, privat, virtuell), medium, name, uplink_entity_id, uplink_detail, origin, present | Schnittstelle, origin: manual (von Hand) oder sync (bei jeder Änderung aus den Datensätzen neu geschrieben). `present`: mindestens ein Datensatz, der sie meldet, ist noch vorhanden. Angezeigt werden beide zusammengeführt |
+| `address` | interface_id, network_id, ip (16 Byte), family, scope (lan, docker_internal, host_shared), assignment (static, dhcp, unknown), state, first_seen, last_seen, record_id | Adresse an einer Schnittstelle. `record_id`: der Datensatz, der sie meldet. Nur er frischt `last_seen` auf |
 | `network` | routing_domain, cidr, vlan, name, description, gateway, origin | Subnetz. `routing_domain` erlaubt gleiche Subnetze in verschiedenen Umgebungen |
 | `ip_range` | network_id, from, to, type (dhcp, reserved), label, origin | Bereiche, auch Einzeladressen |
 | `match_case` | record_id, entity_id, reasons, against, state (open, separate), decided_at | Prüfliste und Entscheidungen. „Getrennt lassen" wird gemerkt und nicht erneut gefragt |
@@ -77,6 +77,15 @@ Zu jedem Feld sind damit abrufbar: automatischer Wert je Quelle, manueller Wert,
 Gelöscht wird nur auf ausdrücklichen Wunsch.
 
 ## Adressen
+| Zustand | Herkunft | Bedeutung |
+|---|---|---|
+| `observed` | Quelle | Der meldende Datensatz ist vorhanden, die Quelle sieht die Adresse in Betrieb |
+| `historical` | Quelle | Der meldende Datensatz fehlt in der Quelle: zuletzt gesehen, mit Zeitpunkt |
+| `configured` | Quelle | Fest eingetragen, aber nicht in Betrieb, etwa bei einem gestoppten Container |
+| `documented` | von Hand | Dokumentiert |
+
+Welche Kombinationen ein Konflikt sind: [SYNCHRONIZATION.md](SYNCHRONIZATION.md#ip-konflikte).
+
 Gespeichert wird nur, was bekannt ist. Die Belegung eines IPv4-Netzes wird beim Anzeigen gerechnet, als Karte bis /22, sonst als Liste. Dabei gilt: /31 und /32 ohne Netz- und Broadcast-Adresse, sonst erste und letzte Adresse gesperrt, Gateway und Bereiche gesondert. Eine nie gesehene Adresse heißt „nicht beobachtet" und nie „frei".
 
 ## Wachstum

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { app, resource } from '../lib/app.svelte';
   import { post } from '../lib/api';
-  import { when, CELL, SOURCE } from '../lib/format';
+  import { when, CELL, FINDING, SOURCE } from '../lib/format';
   import { row } from '../lib/rows.svelte';
-  import type { Broken, CaseInfo, CaseSide, ConflictInfo } from '../lib/types';
+  import type { Broken, CaseInfo, CaseSide, Claim, ConflictInfo } from '../lib/types';
   import Page from '../components/Page.svelte';
   const r = resource<{ conflicts: ConflictInfo[]; cases: CaseInfo[]; broken: Broken[] }>(() => '/review');
   let busy = $state(0);
@@ -14,6 +14,11 @@
     if (x) app.say(join ? `Mit ${c.other?.entity.name} zusammengeführt` : 'Bleibt getrennt', '', () => app.run(() => post(`/operations/${x.operation}/undo`), 'Rückgängig gemacht'));
     busy = 0;
   }
+  /** Wer die Adresse beansprucht, laut wem und wann. */
+  const claim = (x: Claim) => {
+    const at = x.state === 'historical' ? `zuletzt gesehen ${when(x.seen)}` : [CELL[x.state] ?? x.state, x.seen && 'bestätigt ' + when(x.seen)].filter(Boolean).join(' ');
+    return [at, x.mac ? 'MAC ' + x.mac : 'ohne MAC', x.source ? 'laut ' + (SOURCE[x.source]?.[0] ?? x.source) : x.state === 'documented' && 'von Hand', x.first && x.state !== 'documented' && 'seit ' + when(x.first)].filter(Boolean).join(', ');
+  };
 </script>
 
 {#snippet side(label: string, x: CaseSide | null)}{#if x}<div><span class="mut">{label}</span><a class="lnk" href="#/geraet/{x.entity.id}">{x.entity.name}</a><span class="tx2">{x.ips.join(', ') || 'ohne Adresse'}</span><span class="tx2 mono">{x.macs.join(', ') || 'ohne MAC'}</span><span class="tx2">{[x.row.host_name && 'auf ' + x.row.host_name, x.row.location, x.row.detail].filter(Boolean).join(', ')}</span><span class="mut">{x.row.seen ? 'gesehen ' + when(x.row.seen) : x.entity.status_name}</span></div>{/if}{/snippet}
@@ -28,9 +33,10 @@
           <div class="acts2"><a class="btn pri" href="#/einstellungen/anbindungen">Anbindungen öffnen</a></div></div>
       {/each}
       {#each r.data.conflicts as c (c.network + c.ip)}
-        <div class="rv"><div class="ro" data-row="{c.network}-{c.ip}" data-ip={c.ip} data-href="netz/{c.network}?ip={c.ip}" use:row><h2><b class="dan">!</b> {c.ip} in {c.network_name} ist doppelt belegt</h2><span class="mut">Adresskonflikt</span></div>
-          <ul>{#each c.claims as x}<li class="m"><span></span><span><a class="lnk" href="#/geraet/{x.entity.id}">{x.entity.name}</a> <span class="mut">{CELL[x.state] ?? ''}{x.mac ? ', ' + x.mac : ', ohne MAC'}{x.seen ? ', gesehen ' + when(x.seen) : ''}</span></span></li>{/each}</ul>
-          <div class="acts2"><a class="btn pri" href="#/netz/{c.network}?ip={c.ip}">Im Netz zeigen</a>{#each c.claims as x}<button class="btn" onclick={() => (app.entityForm = { id: x.entity.id })}>{x.entity.name} bearbeiten</button>{/each}</div></div>
+        <div class="rv"><div class="ro" data-row="{c.network}-{c.ip}" data-ip={c.ip} data-href="netz/{c.network}?ip={c.ip}" use:row><h2>{#if c.error}<b class="dan">!</b>{:else}<b class="warn">?</b>{/if} {c.ip} in {c.network_name} {FINDING[c.kind]?.[0]}</h2><span class="mut">{FINDING[c.kind]?.[1]}</span></div>
+          <p class="rv-t">{c.reason}</p>
+          <ul>{#each c.claims as x}<li class={x.involved ? (c.error ? 'm' : 'q') : 'z0'}><span></span><span><a class="lnk" href="#/geraet/{x.entity.id}">{x.entity.name}</a> <span class="mut">{claim(x)}</span></span></li>{/each}</ul>
+          <div class="acts2"><a class="btn pri" href="#/netz/{c.network}?ip={c.ip}">Im Netz zeigen</a>{#each c.claims.filter((x, i, l) => x.involved && l.findIndex((y) => y.entity.id === x.entity.id) === i) as x}<button class="btn" onclick={() => (app.entityForm = { id: x.entity.id })}>{x.entity.name} bearbeiten</button>{/each}</div></div>
       {/each}
       {#each r.data.cases as c (c.case.id)}
         <div class="rv"><div class="ro" data-row="c-{c.case.id}" data-href={c.own ? 'geraet/' + c.own.entity.id : undefined} use:row><h2><b class="warn">?</b> Ist {c.case.record_name} dasselbe wie {c.other?.entity.name}?</h2><span class="mut">{TYPE[c.case.record_type] ?? c.case.record_type} aus <span class={SOURCE[c.case.source]?.[2]}>{c.case.integration}</span></span></div>

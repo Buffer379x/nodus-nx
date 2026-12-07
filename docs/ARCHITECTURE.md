@@ -120,6 +120,8 @@ Die Oberfläche hat keine Laufzeitabhängigkeit außer Svelte selbst.
 | 27 | Selten gebrauchte Ansichten laden beim Öffnen | Hält die erste Auslieferung unter dem Ziel aus [REQUIREMENTS](REQUIREMENTS.md#nichtfunktionale-ziele), ohne eine Funktion wegzulassen |
 | 28 | Veröffentlicht wird über GitHub: ein Tag prüft, baut das Image und legt den Release an | Ort vom Auftraggeber am 03.12.2026 festgelegt. Nur Bausteine von GitHub selbst, keine fremden Actions. Die Browserabläufe laufen vorher lokal |
 | 29 | Öffentlich unter MIT, Designentwürfe nicht im Repository | Vorgabe des Auftraggebers vom 03.12.2026. Die Entwürfe sind überholt |
+| 30 | Jede beobachtete Adresse kennt ihren Datensatz, ein Konflikt braucht gleichzeitige Bestätigung | Befund aus dem Betrieb mit 1.0.0: Vergangene Beobachtungen galten als aktuell, und ein Zeitstempel einer Quelle frischte Adressen einer anderen auf. Das ergab Konflikte, die es nicht gab. Das Fenster richtet sich nach dem Abgleichintervall statt nach festen 24 Stunden |
+| 31 | Für die MAC eines Gasts gilt, was sein Host meldet | Ab Docker 28 sind Container-MACs zufällig und wechseln bei jedem Update. Unraid und Docker wissen sie sicher, UniFi sieht nur die MAC. So hängt die Zuordnung nicht davon ab, welche Quelle zuerst abgleicht |
 
 ## Schlank bleiben
 Kein Plugin-System, keine Rollen, keine Vorlagen, keine frei baubaren Dashboards, keine Benachrichtigungen. Grenze für neue Laufzeitabhängigkeiten: nur mit Eintrag in der Tabelle oben. Eine Integration, die nach zwei Versionen niemand nutzt, wird entfernt.

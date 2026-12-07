@@ -135,7 +135,7 @@ pub async fn tree(State(app): State<Shared>) -> ApiResult<Json<Value>> {
     let networks: Vec<Value> = inv
         .networks
         .iter()
-        .map(|n| json!({"id": n.id, "name": n.name, "vlan": n.vlan, "cidr": n.cidr, "v6": !n.cidr.is_v4(), "count": inv.member_count(n.id), "conflict": inv.conflicts().iter().any(|c| c.network == n.id)}))
+        .map(|n| json!({"id": n.id, "name": n.name, "vlan": n.vlan, "cidr": n.cidr, "v6": !n.cidr.is_v4(), "count": inv.member_count(n.id), "conflict": inv.conflicts().iter().any(|c| c.network == n.id && c.is_error())}))
         .collect();
     let hosts: Vec<Value> = hosts(&inv)
         .into_iter()
@@ -263,20 +263,18 @@ async fn broken(app: &Shared) -> ApiResult<Vec<Value>> {
     Ok(l.iter().filter(|i| i.enabled && matches!(i.state.as_str(), "error" | "paused")).map(|i| json!({"id": i.id, "name": i.name, "kind": i.kind, "state": i.state, "message": i.message, "last_ok": i.last_ok})).collect())
 }
 
+/// Konflikte und Hinweise mit allen Ansprüchen: wer, mit welcher MAC, laut welcher Quelle, wann.
 fn conflict_list(inv: &Inventory) -> Vec<Value> {
     inv.conflicts()
         .iter()
         .map(|c| {
             let claims: Vec<Value> = c
-                .entities
+                .claims
                 .iter()
-                .filter_map(|id| inv.entity(*id))
-                .map(|e| {
-                    let hit = e.interfaces.iter().flat_map(|i| i.addresses.iter().map(move |a| (i, a))).find(|(_, a)| a.ip == c.ip && a.network == Some(c.network));
-                    json!({"entity": entity_ref(inv, e), "mac": hit.and_then(|h| h.0.mac.as_deref()), "state": hit.map(|h| &h.1.state), "seen": hit.and_then(|h| h.1.last_seen)})
-                })
+                .filter_map(|x| Some((x, inv.entity(x.entity)?)))
+                .map(|(x, e)| json!({"entity": entity_ref(inv, e), "mac": x.mac, "state": x.state, "source": x.source, "first": x.first_seen, "seen": x.last_seen, "involved": c.entities.contains(&x.entity)}))
                 .collect();
-            json!({"ip": c.ip, "network": c.network, "network_name": inv.network(c.network).map(|n| &n.name), "claims": claims})
+            json!({"ip": c.ip, "network": c.network, "network_name": inv.network(c.network).map(|n| &n.name), "kind": c.kind, "error": c.is_error(), "reason": c.reason, "claims": claims})
         })
         .collect()
 }

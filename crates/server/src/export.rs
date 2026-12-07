@@ -194,7 +194,13 @@ pub fn everything(inv: &Inventory) -> Vec<Sheet> {
                         _ => "eigene Adresse",
                     })
                     .into(),
-                    a.map(|a| if a.state == "observed" { "beobachtet" } else { "dokumentiert" }).into(),
+                    a.map(|a| match a.state.as_str() {
+                        "observed" => "beobachtet",
+                        "historical" => "zuletzt gesehen",
+                        "configured" => "fest eingetragen",
+                        _ => "dokumentiert",
+                    })
+                    .into(),
                     i.uplink.and_then(|u| inv.entity(u)).map(|u| u.name.as_str()).into(),
                     i.uplink_detail.as_deref().into(),
                     time(a.and_then(|a| a.last_seen)),

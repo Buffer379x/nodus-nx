@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "nodus-adapters"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "bytes",
  "http-body-util",
@@ -1152,14 +1152,14 @@ dependencies = [
 
 [[package]]
 name = "nodus-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "nodus-nx"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "argon2",
  "axum",
@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "nodus-store"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",

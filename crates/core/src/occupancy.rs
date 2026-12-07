@@ -40,7 +40,7 @@ fn claims(inv: &Inventory, net: Id) -> Claims {
 }
 
 fn cell_with(inv: &Inventory, net: &Network, addr: IpAddr, claims: &Claims) -> Cell {
-    if inv.conflicts().iter().any(|c| c.network == net.id && c.ip == addr) {
+    if inv.conflicts().iter().any(|c| c.network == net.id && c.ip == addr && c.is_error()) {
         return Cell::Conflict;
     }
     if net.gateway == Some(addr) {

@@ -119,13 +119,23 @@ pub async fn inventory(c: &mut SqliteConnection) -> Result<Inventory> {
     })
     .collect();
 
-    Ok(Inventory::new(entities, networks, categories, tags, fields))
+    let longest: i64 = sqlx::query_scalar("SELECT COALESCE(MAX(interval_min), 5) FROM integration WHERE enabled = 1").fetch_one(&mut *c).await?;
+    Ok(Inventory::new(entities, networks, categories, tags, fields, nodus_core::conflict_window(longest), crate::now()))
 }
 
 /// Schnittstellen mit Adressen, aller Einträge oder eines einzelnen.
 pub async fn interfaces(c: &mut SqliteConnection, entity: Option<i64>) -> Result<HashMap<i64, Vec<Interface>>> {
     let mut addresses: HashMap<i64, Vec<Address>> = HashMap::new();
-    for r in sqlx::query("SELECT interface_id, id, network_id, network_auto, ip, scope, assignment, state, first_seen, last_seen FROM address WHERE ?1 IS NULL OR interface_id IN (SELECT id FROM interface WHERE entity_id = ?1) ORDER BY id").bind(entity).fetch_all(&mut *c).await? {
+    // Fehlt der Datensatz schon im letzten vollständigen Lauf, ist die Adresse nur noch zuletzt gesehen, auch während der Geduld vor dem Verschwinden.
+    for r in sqlx::query(
+        "SELECT a.interface_id, a.id, a.network_id, a.network_auto, a.ip, a.scope, a.assignment, \
+         CASE WHEN a.state = 'observed' AND s.missed > 0 THEN 'historical' ELSE a.state END, a.first_seen, a.last_seen, s.source FROM address a LEFT JOIN source_record s ON s.id = a.record_id \
+         WHERE ?1 IS NULL OR a.interface_id IN (SELECT id FROM interface WHERE entity_id = ?1) ORDER BY a.id",
+    )
+    .bind(entity)
+    .fetch_all(&mut *c)
+    .await?
+    {
         if let Some(ip) = ip::from_bytes(r.get(4)) {
             addresses.entry(r.get(0)).or_default().push(Address {
                 id: r.get(1),
@@ -137,13 +147,14 @@ pub async fn interfaces(c: &mut SqliteConnection, entity: Option<i64>) -> Result
                 state: r.get(7),
                 origin: "manual".into(),
                 deviates: false,
+                source: r.get(10),
                 first_seen: r.get(8),
                 last_seen: r.get(9),
             });
         }
     }
     let mut interfaces: HashMap<i64, Vec<Interface>> = HashMap::new();
-    for r in sqlx::query("SELECT entity_id, id, name, mac, medium, uplink_entity_id, uplink_detail, origin FROM interface WHERE ?1 IS NULL OR entity_id = ?1 ORDER BY position, id").bind(entity).fetch_all(&mut *c).await? {
+    for r in sqlx::query("SELECT entity_id, id, name, mac, medium, uplink_entity_id, uplink_detail, origin, present FROM interface WHERE ?1 IS NULL OR entity_id = ?1 ORDER BY position, id").bind(entity).fetch_all(&mut *c).await? {
         let id: i64 = r.get(1);
         let m: Option<String> = r.get(3);
         let origin: String = r.get(7);
@@ -157,6 +168,7 @@ pub async fn interfaces(c: &mut SqliteConnection, entity: Option<i64>) -> Result
             medium: r.get(4),
             uplink: r.get(5),
             uplink_detail: r.get(6),
+            reported: origin == "sync" && r.get::<bool, _>(8),
             origin,
             addresses: list,
         });

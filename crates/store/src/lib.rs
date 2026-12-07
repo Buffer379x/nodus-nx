@@ -49,6 +49,9 @@ use tokio::sync::{broadcast, Mutex, RwLock};
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 pub(crate) type Tx = Transaction<'static, sqlx::Sqlite>;
 
+/// Höchstes Alter der Momentaufnahme.
+const SNAPSHOT_MS: i64 = 5 * 60_000;
+
 pub fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
@@ -57,7 +60,8 @@ pub fn now() -> i64 {
 pub struct Store {
     dir: PathBuf,
     pool: RwLock<SqlitePool>,
-    snapshot: RwLock<Option<(u64, Arc<Inventory>)>>,
+    /// Mit Stand und Zeitpunkt: Ob Beobachtungen noch aktuell sind, hängt auch von der Zeit ab.
+    snapshot: RwLock<Option<(u64, i64, Arc<Inventory>)>>,
     revision: AtomicU64,
     events: broadcast::Sender<u64>,
     /// Schreiber nacheinander, damit SQLite nie auf Sperren wartet.
@@ -102,15 +106,16 @@ impl Store {
     pub async fn inventory(&self) -> Result<Arc<Inventory>> {
         loop {
             let rev = self.revision();
-            if let Some((r, inv)) = &*self.snapshot.read().await
+            if let Some((r, at, inv)) = &*self.snapshot.read().await
                 && *r == rev
+                && now() - at < SNAPSHOT_MS
             {
                 return Ok(inv.clone());
             }
             let inv = Arc::new(load::read(&self.pool().await).await?);
             // Während des Lesens geändert: neu lesen.
             if self.revision() == rev {
-                *self.snapshot.write().await = Some((rev, inv.clone()));
+                *self.snapshot.write().await = Some((rev, now(), inv.clone()));
                 return Ok(inv);
             }
         }
@@ -142,6 +147,7 @@ pub(crate) async fn connect(db: &Path) -> Result<SqlitePool> {
         return Err(Error::Invalid { field: None, message: "Das Dateisystem unterstützt die nötigen Sperren nicht. Bitte ein lokales Verzeichnis verwenden, kein Netzlaufwerk.".into() });
     }
     MIGRATOR.run(&pool).await.map_err(|e| Error::Migration(e.to_string()))?;
+    sync::reconcile(&pool).await?;
     Ok(pool)
 }
 
