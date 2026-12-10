@@ -27,7 +27,7 @@ Fünf Minuten sind ein guter Standard: Im Heimnetz ändert sich selten etwas, un
 ## Verschwinden
 | Objekt | Verhalten |
 |---|---|
-| UniFi-Client | fehlt in zwei vollständigen Läufen: offline. Nach 30 Tagen: nicht beobachtet. Nie automatisch archiviert |
+| UniFi-Client | fehlt in zwei vollständigen Läufen: offline. Nach 30 Tagen: nicht beobachtet. Nie automatisch archiviert. Mit zufälliger MAC: nach einem Tag gelöscht, siehe unten |
 | UniFi-Gerät | Status der Quelle, sonst wie Client |
 | Container | fehlt in drei vollständigen Läufen: wird archiviert (abschaltbar). Taucht er wieder auf, kommt er aus dem Archiv zurück |
 | VM | fehlt in drei vollständigen Läufen: nicht beobachtet |
@@ -35,6 +35,8 @@ Fünf Minuten sind ein guter Standard: Im Heimnetz ändert sich selten etwas, un
 Unvollständige oder fehlgeschlagene Läufe ändern daran nichts und frischen keinen Zeitstempel auf. Fehlen auf einmal mehr als 30 % der Datensätze und mindestens fünf, wartet Nodus.nx zwei weitere Läufe ab und weist darauf hin.
 
 Was ein verschwundener Datensatz meldete, bleibt am Eintrag sichtbar, gilt aber nur noch als **zuletzt gesehen**: Adressen und MACs mit dem Zeitpunkt der letzten Meldung. Sie lösen keinen Konflikt aus und taugen nur als globale MAC noch als Merkmal für die Zuordnung. Taucht der Datensatz wieder auf, ist alles wieder aktuell.
+
+**Aufräumen.** Ein Client mit zufälliger (lokal verwalteter) MAC, der seit mehr als einem Tag fehlt, wird gelöscht. Gezählt wird ab dem Verschwinden, nicht ab der letzten Meldung, ein stehender Abgleich verkürzt die Frist also nicht. Solche MACs vergeben Docker, VMs und Handys neu; nach dem Verschwinden erkennt Nodus.nx daran nichts mehr wieder, und jeder neu erstellte Container hinterließe sonst eine weitere Zeile. Ein automatisch angelegter Eintrag, der dadurch keinen Datensatz mehr hat, wird mit gelöscht, mit Eintrag im Verlauf. Es bleiben: von Hand verbundene oder getrennte Clients, Clients mit globaler MAC, und bei einem Eintrag mit eigenen Angaben, von Hand archiviert oder auf einer Seite verlinkt, der jüngste Datensatz, solange sonst nichts Aktuelles da ist. So erkennt er sein Gerät wieder, wenn es zurückkommt. Das läuft in der stündlichen Pflege. Vor der ersten Bereinigung legt Nodus.nx eine Sicherung an (Art „migration“).
 
 ## Zuordnung
 
@@ -122,10 +124,10 @@ Unter „Prüfen" stehen zu jeder Adresse alle Ansprüche, auch vergangene: Ger�
 Ändert sich, wie Schnittstellen und Adressen aus den Datensätzen berechnet werden, baut Nodus.nx sie beim ersten Start einmal für alle Einträge neu auf. Vorher legt es eine Sicherung an (Art „migration"). Manuelle Angaben, Notizen, Schlagwörter, eigene Felder und Entscheidungen unter „Prüfen" bleiben unberührt, der Verlauf erhält dafür keine Einträge. Clients, die Unraid oder Docker einem anderen Container zuschreiben, kommen dabei zu diesem, mit Eintrag im Verlauf. Zusammengeführt wird dabei nur, was aus nichts als diesem Client bestand und weder manuelle Angaben noch verknüpfte Sicherungsjobs oder Entscheidungen unter „Prüfen" hatte. Der Neuaufbau ist wiederholbar und läuft auch nach dem Wiederherstellen einer älteren Sicherung.
 
 ## Was in den Verlauf kommt
-Ja: neu erkannt, zusammengeführt, getrennt, archiviert, Name, Adresse, MAC, Netz, Image, Host, Statuswechsel von Servern, VMs, Containern und Netzwerkgeräten, manuelle Änderungen, Angaben zu Netzen, Fehler einer Integration (Beginn und Ende).
+Ja: neu erkannt, zusammengeführt, getrennt, archiviert, beim Aufräumen gelöscht, Name, Adresse, MAC, Netz, Image, Host, Statuswechsel von Servern, VMs, Containern und Netzwerkgeräten, manuelle Änderungen, Angaben zu Netzen, Fehler einer Integration (Beginn und Ende).
 Nein: unveränderte Läufe, Zeitstempel, Kommen und Gehen von Clients, Wechsel des Access Points.
 
 ## Prüffälle
 Automatisierte Tests mit synthetischen Antworten, Grundlage der Abnahme in M4 und M5 (`crates/store/tests/sync.rs`, `crates/adapters`):
 
-Container-Update mit neuer ID und MAC; 44 macvlan-Container mit zufälligen MACs, zehn davon neu erstellt, in beiden Reihenfolgen der Quellen, mit manuellen Angaben; Zeitstempel je Quelle, unvollständiger Lauf; echte Konflikte bleiben, nacheinander vergebene Adresse nicht; Container in zwei Netzen; Neuaufbau einer Datenbank aus 1.0.0; gleicher Containername auf zwei Hosts; Host-Netz mit fünf Containern ohne Konflikt; ipvlan-Netz mit zehn Containern und einer MAC; macvlan-Container in UniFi; gestoppter Container mit fester Adresse; DHCP-Wechsel; zwei Geräte tauschen Adressen; Gerät mit LAN und WLAN; private MAC wechselt dreimal; dokumentierte Doppelzeile mit gleicher MAC; abgeschnittene zweite Seite; Gesamtzahl ändert sich während des Lesens; 401, 403, 429, 500, HTML statt JSON, leere Liste; 60 % der Clients fehlen; Zusammenführen, manueller Wert, Trennen; Fingerabdruck geändert; Neustart mitten im Abgleich.
+Container-Update mit neuer ID und MAC; 44 macvlan-Container mit zufälligen MACs, zehn davon neu erstellt, in beiden Reihenfolgen der Quellen, mit manuellen Angaben; Zeitstempel je Quelle, unvollständiger Lauf; Aufräumen verschwundener Clients mit zufälliger MAC, feste MAC und Eintrag mit eigenen Angaben bleiben; echte Konflikte bleiben, nacheinander vergebene Adresse nicht; Container in zwei Netzen; Neuaufbau einer Datenbank aus 1.0.0; gleicher Containername auf zwei Hosts; Host-Netz mit fünf Containern ohne Konflikt; ipvlan-Netz mit zehn Containern und einer MAC; macvlan-Container in UniFi; gestoppter Container mit fester Adresse; DHCP-Wechsel; zwei Geräte tauschen Adressen; Gerät mit LAN und WLAN; private MAC wechselt dreimal; dokumentierte Doppelzeile mit gleicher MAC; abgeschnittene zweite Seite; Gesamtzahl ändert sich während des Lesens; 401, 403, 429, 500, HTML statt JSON, leere Liste; 60 % der Clients fehlen; Zusammenführen, manueller Wert, Trennen; Fingerabdruck geändert; Neustart mitten im Abgleich.

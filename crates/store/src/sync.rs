@@ -61,7 +61,95 @@ fn patience(kind: &str) -> i64 {
     }
 }
 
+/// So lange bleibt ein verschwundener Client mit zufälliger MAC als zuletzt gesehen stehen.
+pub const TIDY_MS: i64 = 24 * 3_600_000;
+
+/// Lokal verwaltete MAC: Docker, VMs und private WLAN-Adressen vergeben sie neu, als Merkmal taugt sie nach dem Verschwinden nicht mehr.
+fn local_mac(mac: &str) -> bool {
+    u8::from_str_radix(mac.get(..2).unwrap_or(""), 16).is_ok_and(|b| b & 2 != 0)
+}
+
 impl Store {
+    /// Entfernt Clients mit zufälliger MAC, die seit einem Tag fehlen, und automatische Einträge, die dadurch leer werden.
+    /// Bleibt stehen: von Hand Verbundenes, und ein Eintrag mit eigenen Angaben, der sonst nichts Aktuelles hat, damit er sein Gerät wiedererkennt.
+    /// Gibt die Zahl entfernter Datensätze und Einträge zurück.
+    pub async fn tidy(&self) -> Result<(usize, usize)> {
+        let _w = self.writer.lock().await;
+        let pool = self.pool().await;
+        let at = now();
+        // Entscheidungen „getrennt“ hängen am Datensatz und gingen mit ihm verloren.
+        let rows = sqlx::query(
+            "SELECT id, entity_id, attrs, source FROM source_record s WHERE record_type = 'client' AND present = 0 AND gone_at < ? AND COALESCE(link_level, '') NOT IN ('manual','kept') \
+             AND NOT EXISTS (SELECT 1 FROM match_case m WHERE m.record_id = s.id AND m.state = 'separate') ORDER BY last_seen DESC",
+        )
+        .bind(at - TIDY_MS)
+        .fetch_all(&pool)
+        .await?;
+        let pages: Vec<String> = sqlx::query_scalar("SELECT body FROM page").fetch_all(&pool).await?;
+        let linked: HashSet<i64> = pages.iter().flat_map(|b| crate::pages::linked(b)).collect();
+        let mut rd = pool.begin().await?;
+        let mut gone: Vec<(i64, Option<i64>, String)> = vec![];
+        // Einträge mit eigenen Angaben ohne aktuelle Quelle: Ihr jüngster Datensatz bleibt.
+        let mut spared: HashSet<i64> = HashSet::new();
+        for r in &rows {
+            let Ok(rec) = serde_json::from_str::<Record>(r.get(2)) else { continue };
+            let macs: Vec<&str> = rec.interfaces.iter().filter_map(|i| i.mac.as_deref()).collect();
+            if macs.is_empty() || !macs.iter().all(|m| local_mac(m)) {
+                continue;
+            }
+            let e: Option<i64> = r.get(1);
+            if let Some(e) = e {
+                let current: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM source_record WHERE entity_id = ? AND present = 1").bind(e).fetch_one(&mut *rd).await?;
+                if current == 0 && !disposable(&mut rd, e, &linked).await? && spared.insert(e) {
+                    continue;
+                }
+            }
+            gone.push((r.get(0), e, r.get(3)));
+        }
+        drop(rd);
+        if gone.is_empty() {
+            return Ok((0, 0));
+        }
+        // Die erste Bereinigung nach dem Update kann viel entfernen. Vor der Transaktion, damit die Sicherung nichts aufhält.
+        if sqlx::query_scalar::<_, String>("SELECT value FROM setting WHERE key = 'tidied'").fetch_optional(&pool).await?.is_none() {
+            let f = crate::backup::snapshot_file(&self.db_path(), &self.dir, "migration", None).await?;
+            tracing::info!(file = %f, "Sicherung vor der ersten Bereinigung erstellt");
+        }
+        let mut tx = pool.begin().await?;
+        let mut entities: BTreeMap<i64, String> = BTreeMap::new();
+        for (id, e, source) in &gone {
+            sqlx::query("DELETE FROM source_record WHERE id = ?").bind(id).execute(&mut *tx).await?;
+            if let Some(e) = e {
+                entities.insert(*e, source.clone());
+            }
+        }
+        let mut removed = 0;
+        for (e, source) in entities {
+            let left: i64 = sqlx::query_scalar(
+                "SELECT (SELECT COUNT(*) FROM source_record WHERE entity_id = ?1) + (SELECT COUNT(*) FROM entity WHERE host_id = ?1) + (SELECT COUNT(*) FROM field_override WHERE field = 'host' AND value = ?2) \
+                 + (SELECT COUNT(*) FROM interface WHERE uplink_entity_id = ?1)",
+            )
+            .bind(e)
+            .bind(e.to_string())
+            .fetch_one(&mut *tx)
+            .await?;
+            if left == 0 && disposable(&mut tx, e, &linked).await? {
+                let name = name_of(&mut tx, e).await?;
+                sqlx::query("DELETE FROM entity WHERE id = ?").bind(e).execute(&mut *tx).await?;
+                note_from(&mut tx, &source, Note { entity: None, subject: &name, kind: "deleted", field: None, old: None, new: None, op: None }).await?;
+                removed += 1;
+            } else {
+                rebuild(&mut tx, e, None, at).await?;
+            }
+        }
+        sqlx::query("INSERT INTO setting (key, value) VALUES ('tidied', '1') ON CONFLICT (key) DO NOTHING").execute(&mut *tx).await?;
+        tx.commit().await?;
+        self.touched();
+        tracing::info!(records = gone.len(), entries = removed, "Verschwundene Clients aufgeräumt");
+        Ok((gone.len(), removed))
+    }
+
+
     /// Übernimmt einen Abgleich in einer Transaktion.
     pub async fn apply(&self, integration: i64, snap: Snapshot) -> Result<Counts> {
         let _w = self.writer.lock().await;
@@ -198,7 +286,7 @@ impl Sync {
                     .await?;
             }
             Some(o) if o.hash != hash || !o.present => {
-                sqlx::query("UPDATE source_record SET attrs = ?, attrs_hash = ?, present = 1, missed = 0, last_seen = ? WHERE id = ?").bind(attrs).bind(hash).bind(self.at).bind(o.id).execute(&mut *self.tx).await?;
+                sqlx::query("UPDATE source_record SET attrs = ?, attrs_hash = ?, present = 1, missed = 0, gone_at = NULL, last_seen = ? WHERE id = ?").bind(attrs).bind(hash).bind(self.at).bind(o.id).execute(&mut *self.tx).await?;
                 if let Some(e) = o.entity {
                     self.dirty.insert(e);
                     if !o.present {
@@ -239,7 +327,7 @@ impl Sync {
     async fn miss(&mut self, r: Row_) -> Result<()> {
         let missed = r.missed + 1;
         let gone = missed >= patience(&r.kind);
-        sqlx::query("UPDATE source_record SET missed = ?, present = ? WHERE id = ?").bind(missed).bind(!gone).bind(r.id).execute(&mut *self.tx).await?;
+        sqlx::query("UPDATE source_record SET missed = ?, present = ?, gone_at = CASE WHEN ? THEN COALESCE(gone_at, ?) END WHERE id = ?").bind(missed).bind(!gone).bind(gone).bind(self.at).bind(r.id).execute(&mut *self.tx).await?;
         if !gone {
             if r.missed == 0
                 && let Some(e) = r.entity
@@ -655,6 +743,12 @@ impl Store {
 }
 
 /// Ohne jede Angabe von Hand: entstanden aus Beobachtung und jederzeit neu zuordenbar.
+/// Ohne eigene Angaben, nicht von Hand archiviert und auf keiner Seite verlinkt.
+async fn disposable(tx: &mut Tx, e: i64, linked: &HashSet<i64>) -> Result<bool> {
+    let archived: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM entity WHERE id = ? AND archived_at IS NOT NULL AND COALESCE(archived_by, '') <> 'sync'").bind(e).fetch_one(&mut **tx).await?;
+    Ok(archived == 0 && !linked.contains(&e) && is_auto(tx, e).await?)
+}
+
 pub(crate) async fn is_auto(tx: &mut Tx, e: i64) -> Result<bool> {
     let n: i64 = sqlx::query_scalar(
         "SELECT (SELECT COUNT(*) FROM field_override WHERE entity_id = ?1) + (SELECT COUNT(*) FROM interface WHERE entity_id = ?1 AND origin = 'manual') + (SELECT COUNT(*) FROM entity_tag WHERE entity_id = ?1) \

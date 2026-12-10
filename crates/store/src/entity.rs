@@ -285,7 +285,8 @@ async fn apply(tx: &mut Tx, id: i64, input: EntityInput, fresh: bool) -> Result<
 }
 
 async fn archive(tx: &mut Tx, id: i64, on: bool, op: Option<i64>) -> Result<()> {
-    sqlx::query("UPDATE entity SET archived_at = ? WHERE id = ?").bind(on.then(now)).bind(id).execute(&mut **tx).await?;
+    // Von Hand archiviert oder zurückgeholt: Die Quelle holt es nicht mehr selbst zurück.
+    sqlx::query("UPDATE entity SET archived_at = ?, archived_by = NULL WHERE id = ?").bind(on.then(now)).bind(id).execute(&mut **tx).await?;
     let name = name_of(tx, id).await?;
     note(tx, Note { entity: Some(id), subject: &name, kind: if on { "archived" } else { "restored" }, field: None, old: None, new: None, op }).await
 }

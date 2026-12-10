@@ -24,7 +24,7 @@ pub use history::{Change, ChangeQuery};
 pub use integration::{backoff, Failure, Integration, IntegrationInput, RunResult, SyncRun};
 pub use jobs::{BackupJob, BackupJobInput, BackupRun};
 pub use pages::{Page, PageInput};
-pub use sync::{Case, Counts};
+pub use sync::{Case, Counts, TIDY_MS};
 pub use vault::Vault;
 pub use merge::{Clash, LinkInfo};
 pub use misc::{CustomFieldInput, View, ViewInput};

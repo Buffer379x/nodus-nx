@@ -2,7 +2,7 @@
 
 Selbst gehostete Dokumentation für Heimnetz und Homelab. Nodus.nx führt Geräte, Container, virtuelle Maschinen, Adressen und Netze aus Unraid, UniFi und eigenen Angaben zu einem Inventar zusammen und hält es aktuell. Es liest ausschließlich und ändert nichts an angebundenen Systemen.
 
-**Stand: 1.0.1, M1 bis M6 sind gebaut, die Abnahmen an echten Systemen stehen aus.** Was wann kommt, steht in der [ROADMAP](ROADMAP.md). Dokumente kennzeichnen Geplantes als geplant.
+**Stand: 1.0.2, M1 bis M6 sind gebaut, die Abnahmen an echten Systemen stehen aus.** Was wann kommt, steht in der [ROADMAP](ROADMAP.md). Dokumente kennzeichnen Geplantes als geplant.
 
 ## Ausprobieren
 

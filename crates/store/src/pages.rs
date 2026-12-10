@@ -21,15 +21,20 @@ pub struct Page {
 impl Page {
     /// Einträge, auf die die Seite verweist.
     pub fn entities(&self) -> Vec<i64> {
-        let mut out = vec![];
-        for part in self.body.split("#/geraet/").skip(1) {
-            let n: String = part.chars().take_while(char::is_ascii_digit).collect();
-            if let Ok(id) = n.parse() && !out.contains(&id) {
-                out.push(id);
-            }
-        }
-        out
+        linked(&self.body)
     }
+}
+
+/// Einträge, auf die ein Seitentext verweist.
+pub(crate) fn linked(body: &str) -> Vec<i64> {
+    let mut out = vec![];
+    for part in body.split("#/geraet/").skip(1) {
+        let n: String = part.chars().take_while(char::is_ascii_digit).collect();
+        if let Ok(id) = n.parse() && !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    out
 }
 
 #[derive(Deserialize)]

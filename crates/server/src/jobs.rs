@@ -16,6 +16,7 @@ pub async fn daily(app: &Shared) -> nodus_store::Result<()> {
     let s = app.store.settings().await?;
     let num = |key: &str, d: i64| s.get("backup").and_then(|v| v[key].as_i64()).unwrap_or(d);
     app.store.prune(num("history_days", 365)).await?;
+    app.store.tidy().await?;
     let on = s.get("backup").and_then(|v| v["daily"].as_bool()).unwrap_or(true);
     if !on || !app.store.has_user().await? {
         return Ok(());

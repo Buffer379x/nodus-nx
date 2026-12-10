@@ -284,6 +284,7 @@ impl Store {
 
     /// Nach dem Start: sofort abgleichen, wo gewünscht.
     pub async fn wake(&self) -> Result<()> {
+        let _w = self.writer.lock().await;
         sqlx::query("UPDATE integration SET next_run = CASE WHEN on_start = 1 AND COALESCE(diagnosis, '') NOT IN ('unauthorized','forbidden') THEN 0 ELSE ? + interval_min * 60000 END WHERE next_run IS NOT NULL").bind(now()).execute(&self.pool().await).await?;
         Ok(())
     }

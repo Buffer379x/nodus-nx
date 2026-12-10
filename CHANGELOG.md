@@ -2,6 +2,18 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.0.2 (10.12.2026)
+
+### Behoben
+- Neu erstellte Container mit zufälliger MAC sammelten ihre früheren UniFi-Clients als zusätzliche Zeilen derselben Adresse. Aus der Zeit vor 1.0.1 blieben solche Clients außerdem als eigene Einträge stehen.
+- Ein von Hand archivierter Eintrag, den vorher die Quelle archiviert hatte, galt weiter als von der Quelle archiviert und kam mit ihr zurück.
+
+### Geändert
+- Clients mit zufälliger MAC, die seit mehr als einem Tag fehlen, werden gelöscht, automatisch angelegte Einträge, die dadurch leer werden, ebenso. Es bleiben von Hand verbundene oder getrennte Clients, globale MACs, und Einträge mit eigenen Angaben, von Hand archiviert oder auf einer Seite verlinkt. Regel: [SYNCHRONIZATION.md](docs/SYNCHRONIZATION.md#verschwinden).
+
+### Update
+Migration 0006 merkt sich, seit wann ein Datensatz fehlt; Nodus.nx sichert vorher die Datenbank. Direkt nach dem Start räumt es einmal auf. Nichts einzurichten.
+
 ## 1.0.1 (07.12.2026)
 
 ### Behoben

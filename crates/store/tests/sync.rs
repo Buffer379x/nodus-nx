@@ -566,7 +566,7 @@ fn seen(n: usize, generation: u8) -> Record {
 impl T {
     /// Rückt alle Zeitstempel in die Vergangenheit, als wäre so viel Zeit vergangen.
     async fn age(&self, ms: i64) {
-        for t in ["source_record SET first_seen = first_seen - {ms}, last_seen = last_seen - {ms}", "address SET first_seen = first_seen - {ms}, last_seen = last_seen - {ms}", "entity SET last_seen = last_seen - {ms}"] {
+        for t in ["source_record SET first_seen = first_seen - {ms}, last_seen = last_seen - {ms}, gone_at = gone_at - {ms}", "address SET first_seen = first_seen - {ms}, last_seen = last_seen - {ms}", "entity SET last_seen = last_seen - {ms}"] {
             self.s.exec(&format!("UPDATE {}", t.replace("{ms}", &ms.to_string()))).await.unwrap();
         }
     }
@@ -789,4 +789,71 @@ async fn existing_data_is_reconciled_on_start() {
     s.close().await;
     let s = Store::open(t.dir.path()).await.unwrap();
     assert_eq!(shape(&s).await, first);
+}
+
+#[tokio::test]
+async fn vanished_random_clients_are_tidied() {
+    let t = T::new().await;
+    let (a, b) = (t.integration("unraid", "Fels", json!({})).await, t.integration("unifi", "Netz", json!({})).await);
+    let (ghost, fixed, phone) = (client("06:00:5e:00:53:50", "", "06:00:5e:00:53:50", "10.77.20.150"), client("00:00:5e:00:53:51", "drucker", "00:00:5e:00:53:51", "10.77.20.151"), client("0a:00:5e:00:53:52", "handy", "0a:00:5e:00:53:52", "10.77.20.152"));
+    let base = || client(HOST_MAC, "fels", HOST_MAC, "10.77.20.10");
+    t.sync(a, vec![host(), app(0, 0)]).await;
+    t.sync(b, vec![base(), seen(0, 0), ghost, fixed, phone.clone()]).await;
+    let h = t.get("handy").await.id;
+    t.s.update_entity(h, serde_json::from_value(json!({"set": {"description": "von Hand"}})).unwrap()).await.unwrap();
+    // Container neu erstellt, die übrigen Clients sind weg.
+    t.sync(a, vec![host(), app(0, 1)]).await;
+    for _ in 0..3 {
+        t.sync(b, vec![base(), seen(0, 1)]).await;
+    }
+    assert_eq!(t.get("app00").await.interfaces.len(), 2);
+    let before = t.count().await;
+    // Noch keinen Tag weg: Es bleibt alles.
+    assert_eq!(t.s.tidy().await.unwrap(), (0, 0));
+    t.age(nodus_store::TIDY_MS + HOUR).await;
+    assert_eq!(t.s.tidy().await.unwrap(), (2, 1));
+    let e = t.get("app00").await;
+    assert_eq!(e.interfaces.iter().map(|i| i.mac.clone().unwrap()).collect::<Vec<_>>(), [random_mac(1, 0)]);
+    assert_eq!(t.count().await, before - 1);
+    assert!(t.history().await.iter().any(|l| l.contains(" deleted ") && l.ends_with("unifi")), "{:?}", t.history().await);
+    // Feste MAC und Eintrag mit eigenen Angaben bleiben, das Handy findet sich wieder.
+    assert_eq!(t.get("drucker").await.interfaces[0].addresses[0].state, "historical");
+    t.sync(b, vec![base(), seen(0, 1), phone]).await;
+    let p = t.get("handy").await;
+    assert_eq!((p.id, p.description.as_deref(), p.main_address().map(|a| a.state.as_str())), (h, Some("von Hand"), Some("observed")));
+    // Wiederholt ändert sich nichts, gesichert wurde einmal.
+    assert_eq!(t.s.tidy().await.unwrap(), (0, 0));
+    assert_eq!(t.s.backups().await.unwrap().iter().filter(|b| b.kind == "migration").count(), 1);
+    assert!(t.inv().await.conflicts().is_empty());
+}
+
+#[tokio::test]
+async fn tidying_spares_what_was_decided_by_hand() {
+    let t = T::new().await;
+    let b = t.integration("unifi", "Netz", json!({})).await;
+    let base = || client(HOST_MAC, "fels", HOST_MAC, "10.77.20.10");
+    let watch = client("0e:00:5e:00:53:53", "uhr", "0e:00:5e:00:53:53", "10.77.20.153");
+    let (cam, tab) = (client("12:00:5e:00:53:54", "kamera", "12:00:5e:00:53:54", "10.77.20.154"), client("16:00:5e:00:53:55", "tablet", "16:00:5e:00:53:55", "10.77.20.155"));
+    t.sync(b, vec![base(), watch.clone(), cam, tab]).await;
+    let (c, p) = (t.get("kamera").await.id, t.get("tablet").await.id);
+    t.s.add_page(serde_json::from_value(json!({"title": "Garten", "body": format!("[Kamera](#/geraet/{c})")})).unwrap()).await.unwrap();
+    t.s.bulk(serde_json::from_value(json!({"ids": [p], "archived": true})).unwrap()).await.unwrap();
+    // Kamera und Tablet fehlen seit drei Tagen. Danach stand der Abgleich, und die Uhr fehlt kurz:
+    // Gezählt wird ab dem Fehlen, nicht ab der letzten Meldung.
+    for _ in 0..2 {
+        t.sync(b, vec![base(), watch.clone()]).await;
+    }
+    t.age(3 * 24 * HOUR).await;
+    for _ in 0..2 {
+        t.sync(b, vec![base()]).await;
+    }
+    assert_eq!(t.s.tidy().await.unwrap(), (0, 0));
+    assert!(t.get("uhr").await.interfaces.iter().any(|i| i.mac.as_deref() == Some("0e:00:5e:00:53:53")));
+    // Verlinkt und von Hand archiviert: Die Einträge bleiben mit ihrer MAC.
+    for (id, mac) in [(c, "12:00:5e:00:53:54"), (p, "16:00:5e:00:53:55")] {
+        let e = t.inv().await.entities.iter().find(|e| e.id == id).cloned().expect("bleibt");
+        assert!(e.interfaces.iter().any(|i| i.mac.as_deref() == Some(mac)), "{e:?}");
+    }
+    t.sync(b, vec![base(), watch]).await;
+    assert_eq!(t.get("uhr").await.main_address().map(|a| a.state.as_str()), Some("observed"));
 }

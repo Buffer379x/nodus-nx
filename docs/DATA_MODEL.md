@@ -26,7 +26,7 @@ erDiagram
 | Tabelle | Wesentliche Spalten | Zweck |
 |---|---|---|
 | `entity` | id, kind, category_id, host_id, effektive Werte (name, hostname, vendor, model, os, location, description, url), status, first_seen, last_seen, archived_at, archived_by, merged_into | Ein Eintrag im Inventar. Die effektiven Spalten sind berechnet und dienen Suche und Sortierung |
-| `source_record` | integration_id, record_type, external_key, attrs (JSON), attrs_hash, present, missed, first_seen, last_seen, entity_id, link_level, link_reason | Was genau eine Quelle über ein Objekt sagt |
+| `source_record` | integration_id, record_type, external_key, attrs (JSON), attrs_hash, present, missed, gone_at (seit wann verschwunden), first_seen, last_seen, entity_id, link_level, link_reason | Was genau eine Quelle über ein Objekt sagt |
 | `field_override` | entity_id, field, value, set_at | Manuelle Werte |
 | `interface` | entity_id, mac, mac_class (global, privat, virtuell), medium, name, uplink_entity_id, uplink_detail, origin, present | Schnittstelle, origin: manual (von Hand) oder sync (bei jeder Änderung aus den Datensätzen neu geschrieben). `present`: mindestens ein Datensatz, der sie meldet, ist noch vorhanden. Angezeigt werden beide zusammengeführt |
 | `address` | interface_id, network_id, ip (16 Byte), family, scope (lan, docker_internal, host_shared), assignment (static, dhcp, unknown), state, first_seen, last_seen, record_id | Adresse an einer Schnittstelle. `record_id`: der Datensatz, der sie meldet. Nur er frischt `last_seen` auf |
