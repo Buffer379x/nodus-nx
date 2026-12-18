@@ -49,7 +49,6 @@ struct Parts {
     containers: Result<Value, Diagnosis>,
     networks: Result<Value, Diagnosis>,
     vms: Result<Value, Diagnosis>,
-    disks: Option<Result<(Value, Value), Diagnosis>>,
 }
 
 /// `list` ist der Ort der Liste. Fehlt sie, ist der Teil unlesbar und nicht leer.
@@ -61,7 +60,7 @@ async fn part(c: &Client, q: &'static str, list: &str) -> Result<Result<Value, D
     }
 }
 
-async fn read(c: &Client, o: &Options) -> Result<Parts, Diagnosis> {
+async fn read(c: &Client) -> Result<Parts, Diagnosis> {
     let base = query(c, BASE).await?;
     let server = part(c, SERVER, "").await?.ok();
     let mut nics = part(c, NICS_VLAN, "/info/networkInterfaces").await?;
@@ -71,18 +70,25 @@ async fn read(c: &Client, o: &Options) -> Result<Parts, Diagnosis> {
     let containers = part(c, CONTAINERS, "/docker/containers").await?;
     let networks = part(c, NETWORKS, "/docker/networks").await?;
     let vms = part(c, VMS, "/vms/domains").await?;
-    let disks = if o.disks {
-        let d = part(c, DISKS, "/disks").await?;
-        let a = part(c, ARRAY, "/array/disks").await?;
-        Some(d.and_then(|d| a.map(|a| (d, a))))
-    } else {
-        None
-    };
-    Ok(Parts { base, server, nics, containers, networks, vms, disks })
+    Ok(Parts { base, server, nics, containers, networks, vms })
 }
 
-pub async fn fetch(c: &Client, o: &Options) -> Result<Snapshot, Diagnosis> {
-    Ok(snapshot(&read(c, o).await?))
+pub async fn fetch(c: &Client, _o: &Options) -> Result<Snapshot, Diagnosis> {
+    Ok(snapshot(&read(c).await?))
+}
+
+/// Liest ausschließlich Datenträger und Array-Slots auf ausdrückliche Anforderung.
+pub async fn fetch_disks(c: &Client) -> Result<Snapshot, Diagnosis> {
+    let d = part(c, DISKS, "/disks").await??;
+    let a = part(c, ARRAY, "/array/disks").await??;
+    Ok(disks_snapshot(&d, &a))
+}
+
+fn disks_snapshot(d: &Value, a: &Value) -> Snapshot {
+    let mut s = Snapshot::default();
+    s.records.extend(disks(d, a));
+    s.complete.insert("disk");
+    s
 }
 
 fn snapshot(p: &Parts) -> Snapshot {
@@ -118,14 +124,6 @@ fn snapshot(p: &Parts) -> Snapshot {
             s.complete.insert("vm");
         }
         Err(e) => gap("VMs", e),
-    }
-    match &p.disks {
-        Some(Ok((d, a))) => {
-            s.records.extend(disks(d, a));
-            s.complete.insert("disk");
-        }
-        Some(Err(e)) => gap("Datenträger", e),
-        None => {}
     }
     s
 }
@@ -365,9 +363,9 @@ fn disks(d: &Value, a: &Value) -> Vec<Record> {
         .collect()
 }
 
-pub async fn check(c: &Client, o: &Options) -> Report {
+pub async fn check(c: &Client, _o: &Options) -> Report {
     let mut r = Report::default();
-    let p = match read(c, &Options { disks: o.disks, ..Options::default() }).await {
+    let p = match read(c).await {
         Ok(p) => p,
         Err(e) => {
             r.fail(&e);
@@ -418,14 +416,7 @@ pub async fn check(c: &Client, o: &Options) -> Report {
         Ok(v) => r.add("vms", "Virtuelle Maschinen", State::Ok, format!("{} gemeldet", arr(&v["vms"], "domains").len())),
         Err(e) => r.add("vms", "Virtuelle Maschinen", State::Warn, format!("Nicht lesbar. Recht VMS:READ_ANY nötig, oder der VM-Dienst ist aus. {}", e.text())),
     }
-    match &p.disks {
-        Some(Ok((d, a))) => {
-            let l = disks(d, a);
-            r.add("disks", "Disks", State::Ok, format!("{} gemeldet, {} mit Platz im Array, {} mit Seriennummer", l.len(), l.iter().filter(|x| x.extra.contains_key("slot")).count(), l.iter().filter(|x| x.extra.contains_key("serial")).count()));
-        }
-        Some(Err(e)) => r.add("disks", "Disks", State::Warn, format!("Rechte ARRAY und DISK lesend nötig. {}", e.text())),
-        None => {}
-    }
+    r.add("disks", "Disks", State::Info, "Werden nie automatisch gelesen. Abfrage nur manuell nach Bestätigung.");
     r.finish()
 }
 
@@ -470,10 +461,6 @@ mod tests {
                 {"id": "s:c4", "names": ["/metrik"], "image": "bild/metrik", "state": "RUNNING", "labels": {"net.unraid.docker.webui": "javascript:alert(1)"}, "ports": [], "hostConfig": {"networkMode": "host"}, "networkSettings": {"Networks": {"host": {"IPAddress": ""}}}},
                 {"id": "s:c5", "names": ["/neben"], "image": "bild/neben", "state": "RUNNING", "labels": null, "ports": [], "hostConfig": {"networkMode": "container:c3"}, "networkSettings": {"Networks": {}}}]}})),
             vms: Ok(json!({"vms": {"domains": [{"id": "s:uuid-1", "name": "fenster", "state": "RUNNING"}, {"id": "s:uuid-2", "name": "alt", "state": "SHUTOFF"}]}})),
-            disks: Some(Ok((
-                json!({"disks": [{"device": "/dev/sdb", "type": "HD", "name": "HD-4000", "vendor": "Beispielwerk", "size": 4e12, "firmwareRevision": "1A", "serialNum": "S77-1", "interfaceType": "SATA", "smartStatus": "OK"}, {"device": "/dev/sdz", "name": "Stick", "serialNum": "", "size": 0.0}]}),
-                json!({"array": {"parities": [], "disks": [{"idx": 1, "name": "disk1", "device": "sdb", "type": "DATA", "status": "DISK_OK", "comment": "Filme", "fsType": "xfs"}], "caches": []}}),
-            ))),
         }
     }
 
@@ -508,18 +495,27 @@ mod tests {
         assert_eq!((x.interfaces[0].addresses[0].scope.as_str(), x.fields.get("url")), ("host_shared", None));
         assert_eq!((get("neben").fields["netmode"].as_str(), get("neben").interfaces.len()), ("container:proxy", 0));
         assert_eq!((get("uuid-1").state.as_str(), get("uuid-2").state.as_str()), ("online", "stopped"));
-        let d = get("S77-1");
-        assert_eq!((d.fields["name"].as_str(), d.fields["model"].as_str(), d.extra["slot_status"].as_str(), d.extra["size"].as_str()), ("disk1", "HD-4000", "DISK_OK", "4000000000000"));
+        assert!(!s.records.iter().any(|r| r.kind == "disk"), "regulärer Abgleich liest keine Disks");
         assert_eq!(s.networks.iter().map(|n| (n.cidr.to_string(), n.vlan)).collect::<Vec<_>>(), [("10.77.20.0/24".into(), None), ("10.77.33.0/24".into(), Some(33))]);
-        assert_eq!(s.complete.len(), 4);
+        assert_eq!(s.complete.len(), 3);
         assert!(!format!("{:?}", s.records).contains("nicht-lesen"));
+    }
+
+    #[test]
+    fn disks_snapshot_contains_only_disks() {
+        let d = json!({"disks": [{"device": "/dev/sdb", "type": "HD", "name": "HD-4000", "vendor": "Beispielwerk", "size": 4e12, "firmwareRevision": "1A", "serialNum": "S77-1", "interfaceType": "SATA", "smartStatus": "OK"}, {"device": "/dev/sdz", "name": "Stick", "serialNum": "", "size": 0.0}]});
+        let a = json!({"array": {"parities": [], "disks": [{"idx": 1, "name": "disk1", "device": "sdb", "type": "DATA", "status": "DISK_OK", "comment": "Filme", "fsType": "xfs"}], "caches": []}});
+        let s = disks_snapshot(&d, &a);
+        let x = s.records.iter().find(|r| r.key == "S77-1").unwrap();
+        assert_eq!((x.fields["name"].as_str(), x.fields["model"].as_str(), x.extra["slot_status"].as_str(), x.extra["size"].as_str()), ("disk1", "HD-4000", "DISK_OK", "4000000000000"));
+        assert_eq!(s.complete.len(), 1);
+        assert!(s.complete.contains("disk"));
     }
 
     #[test]
     fn partial_answers_are_not_complete() {
         let mut p = parts();
         p.containers = Err(Diagnosis::Forbidden);
-        p.disks = None;
         let s = snapshot(&p);
         assert!(!s.complete.contains("container") && !s.complete.contains("disk"));
         assert_eq!(s.gaps.len(), 1);

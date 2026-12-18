@@ -25,6 +25,8 @@ pub struct RangeInput {
     #[serde(rename = "type")]
     pub kind: String,
     pub label: Option<String>,
+    #[serde(default)]
+    pub color: Option<u8>,
 }
 
 pub(crate) async fn list(tx: &mut Tx) -> Result<Vec<(i64, String, Cidr)>> {
@@ -162,6 +164,9 @@ impl Store {
         if label.as_ref().is_some_and(|l| l.chars().count() > 120) {
             return Err(Error::invalid("label", "Höchstens 120 Zeichen."));
         }
+        if r.color.is_some_and(|c| c > 8) {
+            return Err(Error::invalid("color", "Bitte eine der neun vorgegebenen Farben wählen."));
+        }
         let _w = self.writer.lock().await;
         let mut tx = self.pool().await.begin().await?;
         let row = sqlx::query("SELECT cidr, name FROM network WHERE id = ?").bind(net).fetch_optional(&mut *tx).await?.ok_or(Error::NotFound)?;
@@ -179,9 +184,10 @@ impl Store {
             }
         }
         let (f, t) = (ip::to_bytes(from).to_vec(), ip::to_bytes(to).to_vec());
+        let color = r.color.map(i64::from);
         let rid: Option<i64> = match id {
-            Some(id) => sqlx::query_scalar("UPDATE ip_range SET ip_from=?, ip_to=?, type=?, label=? WHERE id=? AND network_id=? RETURNING id").bind(f).bind(t).bind(&r.kind).bind(label).bind(id).bind(net).fetch_optional(&mut *tx).await?,
-            None => sqlx::query_scalar("INSERT INTO ip_range (ip_from, ip_to, type, label, network_id) VALUES (?,?,?,?,?) RETURNING id").bind(f).bind(t).bind(&r.kind).bind(label).bind(net).fetch_optional(&mut *tx).await?,
+            Some(id) => sqlx::query_scalar("UPDATE ip_range SET ip_from=?, ip_to=?, type=?, label=?, color=? WHERE id=? AND network_id=? RETURNING id").bind(f).bind(t).bind(&r.kind).bind(label).bind(color).bind(id).bind(net).fetch_optional(&mut *tx).await?,
+            None => sqlx::query_scalar("INSERT INTO ip_range (ip_from, ip_to, type, label, color, network_id) VALUES (?,?,?,?,?,?) RETURNING id").bind(f).bind(t).bind(&r.kind).bind(label).bind(color).bind(net).fetch_optional(&mut *tx).await?,
         };
         let rid = rid.ok_or(Error::NotFound)?;
         let show = if from == to { from.to_string() } else { format!("{from} bis {to}") };

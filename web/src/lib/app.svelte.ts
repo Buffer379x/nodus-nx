@@ -29,6 +29,9 @@ class App {
   theme = $state(themeOf(root.dataset.theme));
   scheme = $state(schemeOf(root.dataset.scheme));
   row = $state(root.dataset.row || '24');
+  mapPos = $state<'left' | 'right'>((ls.get('map-pos') as 'left' | 'right') || 'left');
+  mapOpen = $state<boolean>(ls.get('map-open') !== '0');
+  #mapPrefSet = false;
   nav = $state(ls.get('nav') !== '0');
   insp = $state(innerWidth > 1240 && ls.get('insp') !== '0');
   /** Verlauf am rechten Rand. Aus, bis er gebraucht wird. */
@@ -134,21 +137,32 @@ class App {
   }
 
   /** Erscheinungsbild vom Server übernehmen. */
-  look(a: Record<string, any>) {
+  look(a: Record<string, any>, applyMapOpen = false) {
     this.theme = themeOf(a.theme);
     this.scheme = schemeOf(a.scheme);
     this.row = a.row ?? '24';
+    if (a.map_pos === 'left' || a.map_pos === 'right') this.mapPos = a.map_pos;
+    if ((applyMapOpen || !this.#mapPrefSet) && typeof a.map_open === 'boolean') {
+      this.mapOpen = a.map_open;
+      this.#mapPrefSet = true;
+    }
     this.paint();
   }
   paint() {
     const m = this.mode === 'system' ? (this.#media.matches ? 'light' : 'dark') : this.mode;
     Object.assign(root.dataset, { theme: this.theme.id, scheme: this.scheme.id, row: this.row, mode: m });
     ls.set('theme', this.theme.id); ls.set('scheme', this.scheme.id); ls.set('row', this.row); ls.set('mode', this.mode);
+    ls.set('map-pos', this.mapPos); ls.set('map-open', this.mapOpen ? '1' : '0');
+  }
+  toggleMap() {
+    this.mapOpen = !this.mapOpen;
+    this.#mapPrefSet = true;
+    ls.set('map-open', this.mapOpen ? '1' : '0');
   }
   setMode(m: Mode) { this.mode = m; this.paint(); }
   async setAppearance(p: Record<string, any>) {
     const next = { theme: this.theme.id, scheme: this.scheme.id, row: this.row, ...(this.settings.appearance ?? {}), ...p };
-    this.look(next);
+    this.look(next, 'map_open' in p);
     await this.save('appearance', next);
   }
   async save(key: string, value: Record<string, any>) {

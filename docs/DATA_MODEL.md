@@ -31,7 +31,7 @@ erDiagram
 | `interface` | entity_id, mac, mac_class (global, privat, virtuell), medium, name, uplink_entity_id, uplink_detail, origin, present | Schnittstelle, origin: manual (von Hand) oder sync (bei jeder Änderung aus den Datensätzen neu geschrieben). `present`: mindestens ein Datensatz, der sie meldet, ist noch vorhanden. Angezeigt werden beide zusammengeführt |
 | `address` | interface_id, network_id, ip (16 Byte), family, scope (lan, docker_internal, host_shared), assignment (static, dhcp, unknown), state, first_seen, last_seen, record_id | Adresse an einer Schnittstelle. `record_id`: der Datensatz, der sie meldet. Nur er frischt `last_seen` auf |
 | `network` | routing_domain, cidr, vlan, name, description, gateway, origin | Subnetz. `routing_domain` erlaubt gleiche Subnetze in verschiedenen Umgebungen |
-| `ip_range` | network_id, from, to, type (dhcp, reserved), label, origin | Bereiche, auch Einzeladressen |
+| `ip_range` | network_id, from, to, type (dhcp, reserved), label, color (0–8 optional), origin | Bereiche, auch Einzeladressen |
 | `match_case` | record_id, entity_id, reasons, against, state (open, separate), decided_at | Prüfliste und Entscheidungen. „Getrennt lassen" wird gemerkt und nicht erneut gefragt |
 | `change` | entity_id, at, field, old, new, source, operation_id | Verlauf |
 | `operation` | type (merge, split, separate, bulk), payload, undone_at | Rückgängig für zusammengesetzte Vorgänge |
@@ -41,7 +41,7 @@ erDiagram
 | `backup_job_entity` | job_id, entity_id | Was ein Job sichert, von Hand verknüpft |
 | `backup_run` | job_id, at, ok, duration, message | beobachtete Läufe, letzte 200 je Job |
 | `page` | title, body (Markdown), created_at, updated_at | Seite. Verweise auf Einträge stehen als `#/geraet/ID` im Text |
-| `category`, `tag`, `custom_field`, `custom_value` | – | eigene Ordnung |
+| `category`, `tag`, `custom_field`, `custom_value` | `tag.color` (0–8 optional) | eigene Ordnung |
 | `saved_view` | name, filter, columns, sort, group, position, hidden | Ansichten |
 | `user`, `session`, `setting`, `module` | – | Betrieb |
 

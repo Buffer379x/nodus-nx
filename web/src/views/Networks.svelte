@@ -1,0 +1,138 @@
+<script lang="ts">
+  import { resource } from '../lib/app.svelte';
+  import { CELL, num4, isV4, SOURCE } from '../lib/format';
+  import { networkForm } from '../lib/forms';
+  import { row } from '../lib/rows.svelte';
+  import type { AssignedOverview } from '../lib/types';
+  import Icon from '../components/Icon.svelte';
+  import Ip from '../components/Ip.svelte';
+  import Page from '../components/Page.svelte';
+
+  const r = resource<AssignedOverview>(() => '/networks/assigned');
+  let query = $state('');
+
+  const filtered = $derived.by(() => {
+    const q = query.trim().toLowerCase();
+    const list = r.data?.items ?? [];
+    if (!q) return list;
+    return list.filter((it) =>
+      [it.ip, it.network_name, it.vlan ? `vlan ${it.vlan}` : '', it.entity.name, it.hostname ?? '']
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  });
+
+  const barWeight = (from: string, to: string) =>
+    isV4(from) && isV4(to) ? Math.max(1, num4(to) - num4(from) + 1) : 10;
+
+  const restWeight = (n: AssignedOverview['networks'][number]) => {
+    if (n.free === null) return 0;
+    const total = Math.max(1, n.assigned + n.free);
+    const covered = n.areas.reduce((sum, a) => sum + barWeight(a.from, a.to), 0);
+    return Math.max(0, total - covered);
+  };
+
+  function statusLabel(it: AssignedOverview['items'][number]) {
+    if (it.cell === 'conflict') return ['dan', '! Konflikt'];
+    if (it.deviates) return ['warn', '≠ abweichend'];
+    if (it.state === 'documented') return ['mut', 'eingetragen'];
+    const s = it.source ? SOURCE[it.source]?.[0] ?? it.source : '';
+    return ['ok', s ? `✓ ${s}` : CELL[it.state] ?? it.state];
+  }
+</script>
+
+{#snippet acts()}
+  <button class="btn pri" onclick={() => networkForm()}><Icon name="plus" />Netz</button>
+{/snippet}
+
+<Page title="Alle Netze" icon="grid-dots" crumbs={[['Netze']]} {acts} trail={null}>
+  <div class="scroll"><div class="pad">
+    {#if !r.data}
+      <p class="load">{r.error?.message ?? 'Wird geladen …'}</p>
+    {:else if !r.data.networks.length}
+      <div class="empty">
+        <p><b>Noch keine Netze angelegt.</b> Lege dein erstes VLAN oder Subnetz an, danach ordnet Nodus.nx jede Adresse automatisch zu.</p>
+        <div class="acts2"><button class="btn pri" onclick={() => networkForm()}><Icon name="plus" />Netz anlegen</button></div>
+      </div>
+    {:else}
+      <div class="nm-cards">
+        {#each r.data.networks as n (n.id)}
+          <a class="nm-card" href="#/netz/{n.id}">
+            <div class="nm-top">
+              <strong>{n.name}</strong>
+              <span class="mut">{n.vlan ? `VLAN ${n.vlan}` : n.cidr.includes(':') ? 'IPv6' : 'Subnetz'}</span>
+            </div>
+            <div class="mono mut">{n.cidr}</div>
+            <div class="nm-bar">
+              {#if n.areas.length}
+                {#each n.areas as a (a.id)}
+                  <span data-c={a.color != null ? String(a.color) : undefined} style:--w={barWeight(a.from, a.to)}></span>
+                {/each}
+                {#if n.free !== null && restWeight(n) > 0}
+                  <span class="nm-rest" style:--w={restWeight(n)}></span>
+                {/if}
+              {:else if n.free !== null}
+                {#if n.assigned > 0}
+                  <span style:--w={n.assigned}></span>
+                {/if}
+                {#if n.free > 0}
+                  <span class="nm-rest" style:--w={n.free}></span>
+                {/if}
+              {:else if n.assigned > 0}
+                <span style:--w={1}></span>
+              {/if}
+            </div>
+            <div class="nm-foot">
+              <span>{n.assigned} vergeben{n.free !== null ? ` · ${n.free} nicht beobachtet` : ''}</span>
+              <span class={n.review ? 'dan' : 'mut'}>{n.review ? `${n.review} offen` : '✓ aktuell'}</span>
+            </div>
+          </a>
+        {/each}
+      </div>
+
+      <section class="sec">
+        <div class="sec-sub-bar">
+          <div><b>Vergebene IP-Adressen</b> <span class="mut">{filtered.length}</span></div>
+          <input class="inp" id="allNetSearch" type="search" placeholder="IP, Gerät, Hostname, Netz …" bind:value={query} aria-label="Vergebene IP-Adressen filtern" />
+        </div>
+        {#if filtered.length}
+          <div class="mx">
+            <table>
+              <colgroup>
+                <col style:width="17ch" />
+                <col class="w-m" style:width="17ch" />
+                <col />
+                <col class="w-m" style:width="16ch" />
+                <col style:width="14ch" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>IP</th>
+                  <th class="w-m">Netz</th>
+                  <th>Gerät</th>
+                  <th class="w-m">Hostname</th>
+                  <th class="n">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each filtered as it (it.address_id)}
+                  {@const st = statusLabel(it)}
+                  <tr data-row="all-{it.address_id}" data-ip={it.ip} data-href="geraet/{it.entity.id}" data-c={it.area_color != null ? String(it.area_color) : undefined} use:row={{ open: 'click' }}>
+                    <td><Ip ip={it.ip} /></td>
+                    <td class="w-m"><a class="net-pill" href="#/netz/{it.network_id}" onclick={(e) => e.stopPropagation()}>{it.vlan ? `${it.vlan} · ` : ''}{it.network_name}</a></td>
+                    <td><a href="#/geraet/{it.entity.id}" tabindex="-1">{it.entity.name}</a></td>
+                    <td class="w-m mut mono">{it.hostname ?? '–'}</td>
+                    <td class="n {st[0]}">{st[1]}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {:else}
+          <p class="set-n mut">{query.trim() ? 'Keine vergebenen Adressen für diesen Filter.' : 'Noch keine IP-Adressen vergeben.'}</p>
+        {/if}
+      </section>
+    {/if}
+  </div></div>
+</Page>

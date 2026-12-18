@@ -15,7 +15,8 @@ export const SRC = ['unifi', 'unraid', 'docker', 'manual'];
 export const MEDIUM: Record<string, string> = { lan: 'LAN', wifi: 'WLAN', virtual: 'virtuell', other: 'sonstige' };
 export const ASSIGN: Record<string, string> = { static: 'fest', dhcp: 'DHCP', unknown: 'unbekannt' };
 export const SCOPE: Record<string, string> = { lan: 'eigene Adresse', docker_internal: 'intern (Docker)', host_shared: 'Adresse des Hosts' };
-export const CELL: Record<string, string> = { observed: 'beobachtet', historical: 'zuletzt gesehen', configured: 'fest eingetragen', documented: 'nur dokumentiert', reserved: 'reserviert', dhcp: 'DHCP-Bereich', unknown: 'nicht beobachtet', conflict: 'Konflikt', gateway: 'Gateway', archived: 'archiviert', net: 'Netz oder Broadcast' };
+export const PALETTE = ['Grau', 'Blau', 'Petrol', 'Grün', 'Oliv', 'Ocker', 'Rost', 'Koralle', 'Erika'] as const;
+export const CELL: Record<string, string> = { observed: 'bestätigt', historical: 'zuletzt gesehen', configured: 'fest eingetragen', documented: 'nur eingetragen', reserved: 'reserviert', dhcp: 'DHCP-Bereich', unknown: 'nicht beobachtet', conflict: 'Konflikt', gateway: 'Gateway', archived: 'archiviert', net: 'Netz oder Broadcast' };
 export const FLAG: Record<string, [sign: string, css: string, text: string]> = { archiviert: ['#', 'mut', 'archiviert'], konflikt: ['!', 'dan', 'Adresskonflikt'], neu: ['+', 'ok', 'neu erkannt'], manuell: ['~', 'sm', 'manueller Wert verdeckt eine Quelle'], offen: ['?', 'warn', 'Art unbekannt'] };
 /** Befunde zu mehrfach beanspruchten Adressen: Überschrift und Art. */
 export const FINDING: Record<string, [title: string, kind: string]> = { current: ['ist doppelt belegt', 'Adresskonflikt'], documented: ['ist doppelt dokumentiert', 'Dokumentation'], potential: ['ist widersprüchlich belegt', 'Möglicher Konflikt'], duplicate: ['steht an zwei Einträgen mit derselben MAC', 'Doppelter Eintrag'] };

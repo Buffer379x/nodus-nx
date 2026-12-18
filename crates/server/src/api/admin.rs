@@ -30,7 +30,8 @@ fn setting_ok(key: &str, v: &Value) -> bool {
     let int = |v: &Value, a: i64, b: i64| v.as_i64().is_some_and(|n| (a..=b).contains(&n));
     o.iter().all(|(k, v)| match (key, k.as_str()) {
         ("appearance", "theme" | "scheme" | "row") => ident(v),
-        ("appearance", "hints") => v.is_boolean(),
+        ("appearance", "map_pos") => matches!(v.as_str(), Some("left" | "right")),
+        ("appearance", "hints" | "map_open") => v.is_boolean(),
         ("general", "start") => ident(v),
         ("report", _) => ident(&json!(k)) && v.is_boolean(),
         ("backup", "daily") => v.is_boolean(),
@@ -86,6 +87,22 @@ pub async fn remove_view(State(app): State<Shared>, Path(id): Path<Id>) -> ApiRe
 #[derive(Deserialize)]
 pub struct Name {
     name: String,
+    #[serde(default)]
+    color: Option<Value>,
+}
+
+fn parse_color(v: Option<&Value>) -> ApiResult<Option<Option<u8>>> {
+    match v {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(Value::Number(n)) => n
+            .as_u64()
+            .and_then(|x| u8::try_from(x).ok())
+            .filter(|x| *x <= 8)
+            .map(|x| Some(Some(x)))
+            .ok_or_else(|| ApiError::invalid("color", "Bitte eine der neun vorgegebenen Farben wählen.")),
+        _ => Err(ApiError::invalid("color", "Bitte eine der neun vorgegebenen Farben wählen.")),
+    }
 }
 
 fn is_tag(kind: &str) -> ApiResult<bool> {
@@ -97,11 +114,24 @@ fn is_tag(kind: &str) -> ApiResult<bool> {
 }
 
 pub async fn add_label(State(app): State<Shared>, Path(kind): Path<String>, Json(b): Json<Name>) -> ApiResult<Json<Value>> {
-    Ok(Json(json!({"id": app.store.add_label(is_tag(&kind)?, &b.name).await?})))
+    let tag = is_tag(&kind)?;
+    let id = if tag {
+        let color = parse_color(b.color.as_ref())?.flatten();
+        app.store.create_tag(&b.name, color).await?
+    } else {
+        app.store.add_label(false, &b.name).await?
+    };
+    Ok(Json(json!({"id": id})))
 }
 
 pub async fn rename_label(State(app): State<Shared>, Path((kind, id)): Path<(String, Id)>, Json(b): Json<Name>) -> ApiResult<StatusCode> {
-    app.store.rename_label(is_tag(&kind)?, id, &b.name).await?;
+    let tag = is_tag(&kind)?;
+    if tag {
+        let color = parse_color(b.color.as_ref())?;
+        app.store.update_tag(id, &b.name, color).await?;
+    } else {
+        app.store.rename_label(false, id, &b.name).await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

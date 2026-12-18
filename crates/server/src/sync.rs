@@ -142,6 +142,45 @@ pub async fn once(app: &App, id: i64, origin: &'static str) -> bool {
     true
 }
 
+/// Einmaliges, ausdrücklich bestätigtes Auslesen der Unraid-Datenträger.
+pub async fn disks(app: &App, id: i64) -> bool {
+    let Some(_g) = app.running.enter(id) else { return false };
+    let Ok(_slot) = app.running.slots.acquire().await else { return false };
+    let Ok((i, secret)) = load(app, id).await else { return false };
+    if i.kind != "unraid" || !i.passed {
+        return false;
+    }
+    let started = now();
+    let res = match (secret.ok_or(Diagnosis::NoSecret), target(app, &i, Duration::from_secs(15))) {
+        (Ok(s), Ok(t)) => timeout(Duration::from_secs(60), nodus_adapters::fetch_disks(&i.kind, t, &s)).await.unwrap_or(Err(Diagnosis::Timeout)),
+        (Err(d), _) | (_, Err(d)) => Err(d),
+    };
+    let outcome = match res {
+        Ok(snap) => {
+            let gaps = snap.gaps.clone();
+            match app.store.apply(id, snap).await {
+                Ok(c) => {
+                    tracing::info!(integration = id, records = c.records, changed = c.changed + c.created + c.linked + c.gone, ms = now() - started, "Disks einmalig gelesen");
+                    let mut gaps = gaps;
+                    if !c.waiting.is_empty() {
+                        gaps.push("Auffällig viel fehlt auf einmal. Es wird erst nach weiteren Läufen übernommen.".into());
+                    }
+                    Ok((serde_json::to_value(&c).unwrap_or_default(), gaps))
+                }
+                Err(e) => Err(internal(id, &e)),
+            }
+        }
+        Err(d) => {
+            tracing::warn!(integration = id, diagnosis = d.code(), "Disk-Abfrage gescheitert");
+            Err(Failure { code: d.code().into(), text: d.text(), pause: false, auth: d.is_auth() })
+        }
+    };
+    if let Err(e) = app.store.finish_run(id, RunResult { started, origin: "disks", outcome }).await {
+        tracing::error!(error = %e, integration = id, "Protokoll nicht geschrieben");
+    }
+    true
+}
+
 fn internal(id: i64, e: &nodus_store::Error) -> Failure {
     tracing::error!(error = %e, integration = id, "Abgleich nicht gespeichert");
     Failure { code: "internal".into(), text: "Die Daten ließen sich nicht speichern. Einzelheiten stehen im Protokoll des Containers.".into(), pause: false, auth: false }

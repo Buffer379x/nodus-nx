@@ -28,11 +28,15 @@ export interface Detail {
   conflicts: { ip: string; network: number; error: boolean; reason: string; others: Ref[] }[]; changes: Change[]; documented: Interface[]; links: Link[]; jobs: Job[]; pages: { id: number; title: string; updated_at: number }[];
 }
 export interface Link { id: number; source: string; integration: string; record_type: string; name: string; present: boolean; level: string | null; reason: string | null; first_seen: number; last_seen: number; extra: Record<string, string> }
-export interface Range { id: number; from: string; to: string; type: 'dhcp' | 'reserved'; label: string | null }
+export interface Range { id: number; from: string; to: string; type: 'dhcp' | 'reserved'; label: string | null; color?: number | null }
 export interface Network { id: number; domain: string; cidr: string; vlan: number | null; name: string; description: string | null; gateway: string | null; origin: string; ranges: Range[] }
-export interface Member { entity: Ref; ip: string; cell: string; state: string; assignment: string; scope: string; mac: string | null; medium: string; interface: string | null; seen: number | null; up: string | null; interfaces: number }
+export interface Member { address_id?: number; entity: Ref; ip: string; cell: string; state: string; assignment: string; scope: string; mac: string | null; medium: string; interface: string | null; seen: number | null; up: string | null; interfaces: number; deviates?: boolean; hostname?: string | null; source?: string | null; area_color?: number | null }
 export interface NetDetail { network: Network; cells: string[]; first: string; size: number | null; members: Member[]; conflicts: { ip: string; kind: string; error: boolean; entities: Ref[] }[]; overlaps: { id: number; name: string; cidr: string }[]; gateway_entity: Ref | null }
-export interface Named { id: number; name: string; count: number }
+export interface AssignedOverview {
+  networks: { id: number; name: string; vlan: number | null; cidr: string; gateway: string | null; assigned: number; free: number | null; review: number; areas: { id: number; type: 'dhcp' | 'reserved'; label: string | null; from: string; to: string; color?: number | null }[] }[];
+  items: { address_id: number; ip: string; network_id: number; network_name: string; vlan: number | null; area_color?: number | null; entity: Ref; hostname: string | null; state: string; cell: string; source: string | null; deviates: boolean }[];
+}
+export interface Named { id: number; name: string; count: number; color?: number | null }
 export interface CustomField extends Named { type: string; options: string[] }
 export interface ViewConfig { q: string; sort?: string; desc?: boolean; group?: string; columns?: string[] }
 export interface View { id: number; name: string; config: ViewConfig }
@@ -43,7 +47,7 @@ export interface Meta {
 }
 export interface Tree {
   entities: number; archived: number; review: number; jobs: number; jobs_failed: number; disks: number; pages: { id: number; title: string }[]; views: Named[]; hosts: { entity: Ref; container: number; vm: number; disk: number; other: number }[];
-  networks: { id: number; name: string; vlan: number | null; cidr: string; v6: boolean; count: number; conflict: boolean }[];
+  networks: { id: number; name: string; vlan: number | null; cidr: string; v6: boolean; count: number; conflict: boolean; review?: number }[];
 }
 export interface ConflictInfo { ip: string; network: number; network_name: string; kind: 'current' | 'documented' | 'potential' | 'duplicate'; error: boolean; reason: string; claims: Claim[] }
 export interface Claim { entity: Ref; mac: string | null; state: string; source: string | null; first: number | null; seen: number | null; involved: boolean }

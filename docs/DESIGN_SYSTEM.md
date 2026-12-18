@@ -23,8 +23,10 @@ Drei unabhängige Achsen, jede Kombination ist zulässig:
 5. **Dicht, aber ruhig.** Zeilen in drei Höhen (Nodus 22, 24, 28, Strang 27, 30, 34 px), keine Schatten außer bei Überlagerungen.
 6. **Die Oberfläche sagt, was sie nicht weiß.** „Nicht beobachtet" statt „frei", „ohne Rückmeldung" statt eines erfundenen Ergebnisses.
 
-## Aufbau
-- **Navigation links, sonst keine.** Ansichten, Netze, Hosts, Module, System, als ein Baum. Keine Kopfleiste, keine Reiter. Unterbereiche der Einstellungen und einzelne Seiten sind Knoten im selben Baum. Einklappbar mit `b`.
+## Aufbau (Stand 1.1.0)
+- **Navigation links, sonst keine.** Ansichten, Netze (mit **Alle Netze** an erster Stelle, ohne freie IP-Zahlen; Konflikt-/Hinweis-Zähler als Badge), Hosts, Module als ein Baum. Unten in der Fußzeile steht ein einzelner Zahnrad-Button für die **Einstellungen** (dort oben als Tabs gegliedert: Darstellung, Bereiche & Tags, Anbindungen, Allgemein, Module, Export, Sicherung, Sicherheit). Einklappbar mit `b`.
+- **Adressraster:** 10 Adressen je Zeile seitlich neben der Netztabelle (Position `links` / `rechts` in `Einstellungen → Darstellung`). Ein Button in der Kopfzeile blendet das Raster mit 160-ms-Slide-Animation ein und aus.
+- **Kuratierte Bereichs- und Tagfarben:** Neun kontrastgeprüfte Farben (`p0` bis `p8` mit `-bg`, `-bd`, `-tx`) liegen vollständig in den Farbschemata (`erika`, `blaupause`) und werden von `npm run check` auf Kontrast geprüft. Farbe steht immer neben einem Textnamen.
 - **Pfadzeile** mit Ort und Aktionen der Ansicht.
 - **Suchfeld oben rechts**, auf schmalen Fenstern als Lupe.
 - **Verlauf rechts**, ausgeblendet bis `h` oder das Uhr-Symbol ihn öffnet. Er zeigt, was zur Seite gehört, und teilt sich den Platz mit dem Inspektor.

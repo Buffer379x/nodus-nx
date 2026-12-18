@@ -148,6 +148,7 @@ pub struct Range {
     #[serde(rename = "type")]
     pub kind: String,
     pub label: Option<String>,
+    pub color: Option<u8>,
 }
 
 impl Range {
@@ -173,6 +174,8 @@ pub struct Network {
 pub struct Category {
     pub id: Id,
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<u8>,
 }
 
 pub type Tag = Category;

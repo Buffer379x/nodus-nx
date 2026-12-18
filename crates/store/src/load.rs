@@ -15,9 +15,14 @@ pub async fn read(pool: &SqlitePool) -> Result<Inventory> {
 pub async fn inventory(c: &mut SqliteConnection) -> Result<Inventory> {
     let at = now();
 
-    let named = |r: &sqlx::sqlite::SqliteRow| Category { id: r.get(0), name: r.get(1) };
+    let named = |r: &sqlx::sqlite::SqliteRow| Category { id: r.get(0), name: r.get(1), color: None };
     let categories = sqlx::query("SELECT id, name FROM category ORDER BY name COLLATE NOCASE").fetch_all(&mut *c).await?.iter().map(named).collect();
-    let tags = sqlx::query("SELECT id, name FROM tag ORDER BY name COLLATE NOCASE").fetch_all(&mut *c).await?.iter().map(named).collect();
+    let tags = sqlx::query("SELECT id, name, color FROM tag ORDER BY name COLLATE NOCASE")
+        .fetch_all(&mut *c)
+        .await?
+        .iter()
+        .map(|r| Category { id: r.get(0), name: r.get(1), color: r.get::<Option<i64>, _>(2).and_then(|v| u8::try_from(v).ok()) })
+        .collect();
     let fields = sqlx::query("SELECT id, name, type, options FROM custom_field ORDER BY id")
         .fetch_all(&mut *c)
         .await?
@@ -26,9 +31,10 @@ pub async fn inventory(c: &mut SqliteConnection) -> Result<Inventory> {
         .collect();
 
     let mut ranges: HashMap<i64, Vec<Range>> = HashMap::new();
-    for r in sqlx::query("SELECT network_id, id, ip_from, ip_to, type, label FROM ip_range ORDER BY ip_from, ip_to").fetch_all(&mut *c).await? {
+    for r in sqlx::query("SELECT network_id, id, ip_from, ip_to, type, label, color FROM ip_range ORDER BY ip_from, ip_to").fetch_all(&mut *c).await? {
         if let (Some(from), Some(to)) = (ip::from_bytes(r.get(2)), ip::from_bytes(r.get(3))) {
-            ranges.entry(r.get(0)).or_default().push(Range { id: r.get(1), from, to, kind: r.get(4), label: r.get(5) });
+            let color = r.get::<Option<i64>, _>(6).and_then(|v| u8::try_from(v).ok());
+            ranges.entry(r.get(0)).or_default().push(Range { id: r.get(1), from, to, kind: r.get(4), label: r.get(5), color });
         }
     }
     let networks = sqlx::query("SELECT id, routing_domain, cidr, vlan, name, description, gateway, origin FROM network")

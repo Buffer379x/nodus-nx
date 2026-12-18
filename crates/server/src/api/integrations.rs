@@ -114,6 +114,25 @@ pub async fn run(State(app): State<Shared>, Path(id): Path<i64>) -> ApiResult<Js
     Ok(Json(json!(app.store.runs(id).await?.into_iter().next())))
 }
 
+pub async fn read_disks(State(app): State<Shared>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    let i = app.store.integration(id).await?;
+    if i.kind != "unraid" {
+        return Err(ApiError::new(StatusCode::CONFLICT, "unsupported", "Nur Unraid-Anbindungen liefern Datenträger."));
+    }
+    if !super::overview::module_on(&app, "disks").await? {
+        return Err(ApiError::new(StatusCode::CONFLICT, "module", "Das Modul Datenträger ist ausgeschaltet."));
+    }
+    if !i.passed {
+        return Err(ApiError::new(StatusCode::CONFLICT, "unchecked", "Zuerst muss die Prüfung bestanden sein."));
+    }
+    let a = app.clone();
+    let ran = tokio::spawn(async move { sync::disks(&a, id).await }).await.unwrap_or(false);
+    if !ran {
+        return Err(ApiError::new(StatusCode::CONFLICT, "running", "Es läuft gerade ein Abgleich."));
+    }
+    Ok(Json(json!(app.store.runs(id).await?.into_iter().next())))
+}
+
 pub async fn runs(State(app): State<Shared>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     app.store.integration(id).await?;
     Ok(Json(json!(app.store.runs(id).await?)))

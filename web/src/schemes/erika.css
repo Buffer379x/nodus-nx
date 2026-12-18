@@ -6,6 +6,15 @@
   --ok: #6cc596; --warn: #e2b659; --dan: #f0857c; --dan-soft: #402a2a; --warn-soft: #3a3323;
   --s-u: #86b7e6; --s-r: #7fcfc4; --s-d: #c9b48f; --s-m: #dd94cd;
   --c-obs: #7fa9cf; --c-obs-tx: #12202b; --c-res: #55738f; --c-dhcp: #6d8aa5; --mark-l: #e8edf0; --mark-r: #dd94cd; --mark-f: none;
+  --p0: #8fa0af; --p0-bg: #242c33; --p0-bd: #44525e; --p0-tx: #12171c;
+  --p1: #6ea8de; --p1-bg: #1c2a38; --p1-bd: #3a5c7e; --p1-tx: #0f1b26;
+  --p2: #5bc0b3; --p2-bg: #182e2b; --p2-bd: #2e6860; --p2-tx: #0d1f1d;
+  --p3: #74c085; --p3-bg: #1a2e1f; --p3-bd: #35623e; --p3-tx: #0f1f13;
+  --p4: #b1c264; --p4-bg: #262b19; --p4-bd: #545e2a; --p4-tx: #161a0c;
+  --p5: #dfb456; --p5-bg: #2d2618; --p5-bd: #685427; --p5-tx: #1c170c;
+  --p6: #e0926c; --p6-bg: #2e201a; --p6-bd: #6c422f; --p6-tx: #1d120e;
+  --p7: #df7f88; --p7-bg: #2e1d20; --p7-bd: #6c373d; --p7-tx: #1e1012;
+  --p8: #cf8dcc; --p8-bg: #2b1f2b; --p8-bd: #613c60; --p8-tx: #1c111c;
 }
 [data-scheme="erika"][data-mode="light"] {
   --bg: #ffffff; --chrome: #eceff1; --raised: #f3f5f7; --hover: #f1f4f6; --sel: #e6eaed; --line: #d5dbe0; --line2: #7f8b95;
@@ -14,4 +23,13 @@
   --ok: #17734a; --warn: #835a00; --dan: #b3332a; --dan-soft: #fbe5e2; --warn-soft: #faf0d6;
   --s-u: #1f5f9e; --s-r: #0f6b62; --s-d: #735619; --s-m: #93277d;
   --c-obs: #3f78ad; --c-obs-tx: #ffffff; --c-res: #8fb2d0; --c-dhcp: #7f9db8; --mark-l: #182028; --mark-r: #93277d; --mark-f: none;
+  --p0: #52616e; --p0-bg: #edf0f3; --p0-bd: #c7cfd6; --p0-tx: #ffffff;
+  --p1: #225d94; --p1-bg: #e8f0f8; --p1-bd: #b5cde5; --p1-tx: #ffffff;
+  --p2: #136f63; --p2-bg: #e5f3f0; --p2-bd: #a9d4cd; --p2-tx: #ffffff;
+  --p3: #2d6f3d; --p3-bg: #e7f3ea; --p3-bd: #b0d4b8; --p3-tx: #ffffff;
+  --p4: #5e6c1f; --p4-bg: #f0f2e4; --p4-bd: #ccd2a5; --p4-tx: #ffffff;
+  --p5: #8c5e08; --p5-bg: #f8f0e0; --p5-bd: #dfd0ad; --p5-tx: #ffffff;
+  --p6: #a34b21; --p6-bg: #f9ede6; --p6-bd: #e2beaa; --p6-tx: #ffffff;
+  --p7: #9a2f39; --p7-bg: #f9e8ea; --p7-bd: #e0b5b9; --p7-tx: #ffffff;
+  --p8: #7c3a7a; --p8-bg: #f5eaf5; --p8-bd: #d9b8d8; --p8-tx: #ffffff;
 }

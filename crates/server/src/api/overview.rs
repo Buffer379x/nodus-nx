@@ -81,7 +81,7 @@ pub async fn meta(State(app): State<Shared>, Extension(me): Extension<Me>) -> Ap
     let on = app.store.modules().await?;
     let modules: Vec<Value> = MODULES.iter().map(|(id, v)| json!({"id": id, "version": v, "available": module_available(id), "enabled": module_available(id) && on.get(*id).copied().unwrap_or(false)})).collect();
     let count = |f: &dyn Fn(&Entity) -> bool| inv.entities.iter().filter(|e| f(e)).count();
-    let labels = |l: &[nodus_core::Category], f: &dyn Fn(&Entity, Id) -> bool| l.iter().map(|c| json!({"id": c.id, "name": c.name, "count": count(&|e| f(e, c.id))})).collect::<Vec<_>>();
+    let labels = |l: &[nodus_core::Category], f: &dyn Fn(&Entity, Id) -> bool| l.iter().map(|c| json!({"id": c.id, "name": c.name, "color": c.color, "count": count(&|e| f(e, c.id))})).collect::<Vec<_>>();
     Ok(Json(json!({
         "user": me.name,
         "revision": app.store.revision(),
@@ -135,7 +135,11 @@ pub async fn tree(State(app): State<Shared>) -> ApiResult<Json<Value>> {
     let networks: Vec<Value> = inv
         .networks
         .iter()
-        .map(|n| json!({"id": n.id, "name": n.name, "vlan": n.vlan, "cidr": n.cidr, "v6": !n.cidr.is_v4(), "count": inv.member_count(n.id), "conflict": inv.conflicts().iter().any(|c| c.network == n.id && c.is_error())}))
+        .map(|n| {
+            let conflicts = inv.conflicts().iter().filter(|c| c.network == n.id).count();
+            let err = inv.conflicts().iter().any(|c| c.network == n.id && c.is_error());
+            json!({"id": n.id, "name": n.name, "vlan": n.vlan, "cidr": n.cidr, "v6": !n.cidr.is_v4(), "count": inv.member_count(n.id), "conflict": err, "review": conflicts})
+        })
         .collect();
     let hosts: Vec<Value> = hosts(&inv)
         .into_iter()

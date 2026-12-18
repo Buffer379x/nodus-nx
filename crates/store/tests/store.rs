@@ -116,7 +116,7 @@ async fn networks_relocate() {
 async fn ranges() {
     let (_d, s) = store().await;
     let n = net(&s, "10.77.1.0/24").await.unwrap();
-    let r = |a: &str, b: &str, k: &str| RangeInput { from: a.into(), to: Some(b.into()), kind: k.into(), label: None };
+    let r = |a: &str, b: &str, k: &str| RangeInput { from: a.into(), to: Some(b.into()), kind: k.into(), label: None, color: None };
     let id = s.save_range(n, None, r("10.77.1.100", "10.77.1.199", "dhcp")).await.unwrap();
     assert_eq!(field(&s.save_range(n, None, r("10.77.1.150", "10.77.1.220", "dhcp")).await.unwrap_err()), "from");
     s.save_range(n, None, r("10.77.1.150", "", "reserved")).await.unwrap();

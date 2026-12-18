@@ -48,6 +48,15 @@ pub async fn fetch(kind: &str, target: Target, secret: &Secret, o: &Options) -> 
     if s.tidy() { Ok(s) } else { Err(Diagnosis::TooLarge) }
 }
 
+/// Liest ausschließlich Datenträger (einmalig und nur nach Bestätigung, damit schlafende Platten ruhen).
+pub async fn fetch_disks(kind: &str, target: Target, secret: &Secret) -> Result<Snapshot, Diagnosis> {
+    let mut s = match kind {
+        "unraid" => unraid::fetch_disks(&unraid::client(target, secret)).await,
+        _ => Err(Diagnosis::Unsupported),
+    }?;
+    if s.tidy() { Ok(s) } else { Err(Diagnosis::TooLarge) }
+}
+
 /// Prüft Verbindung, Rechte und Fähigkeiten. Das Ergebnis enthält keine Namen und Adressen.
 pub async fn check(kind: &str, target: Target, secret: &Secret, o: &Options) -> Report {
     match kind {

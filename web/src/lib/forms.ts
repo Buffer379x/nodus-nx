@@ -26,15 +26,20 @@ export function networkForm(n?: Network) {
 
 export function rangeForm(net: number, r?: Range, preset?: { from: string; type: 'dhcp' | 'reserved' }) {
   app.form = {
-    title: r ? 'Bereich bearbeiten' : 'Neuer Bereich',
+    title: r ? 'Adressbereich bearbeiten' : 'Neuer Adressbereich',
     fields: [
-      { key: 'type', label: 'Art', type: 'select', options: [['dhcp', 'DHCP-Bereich'], ['reserved', 'reserviert']], value: r?.type ?? preset?.type ?? 'dhcp' },
+      { key: 'type', label: 'Art', type: 'select', options: [['reserved', 'Statisch / reserviert'], ['dhcp', 'DHCP-Bereich']], value: r?.type ?? preset?.type ?? 'reserved' },
       { key: 'from', label: 'Von', value: r?.from ?? preset?.from ?? '', required: true },
       { key: 'to', label: 'Bis', value: r && r.to !== r.from ? r.to : '', hint: 'Leer für eine einzelne Adresse' },
       { key: 'label', label: 'Bezeichnung', value: r?.label ?? '' },
+      { key: 'color', label: 'Farbe', type: 'select', value: r?.color != null ? String(r.color) : '', options: [['', 'ohne Farbe'], ['0', 'Grau'], ['1', 'Blau'], ['2', 'Petrol'], ['3', 'Grün'], ['4', 'Oliv'], ['5', 'Ocker'], ['6', 'Rost'], ['7', 'Koralle'], ['8', 'Erika']] },
     ],
     ok: r ? 'Speichern' : 'Anlegen',
-    submit: async (v) => { await (r ? put(`/networks/${net}/ranges/${r.id}`, v) : post(`/networks/${net}/ranges`, v)); app.say('Bereich gespeichert'); },
+    submit: async (v) => {
+      const body = { from: v.from, to: v.to, type: v.type, label: v.label, color: v.color === '' ? null : +v.color };
+      await (r ? put(`/networks/${net}/ranges/${r.id}`, body) : post(`/networks/${net}/ranges`, body));
+      app.say('Adressbereich gespeichert');
+    },
   };
 }
 
@@ -51,7 +56,11 @@ export async function integrationForm(kind: { id: string; name: string; secret: 
   const hosts = kind.id === 'unraid' || kind.id === 'docker' ? await get<{ rows: Ref[] }>('/entities?sort=name&q=art:server').then((r) => r.rows, () => []) : [];
   app.form = {
     title: i ? `${i.name} bearbeiten` : `${kind.name} anbinden`,
-    text: kind.id === 'docker' ? 'Nur über einen Socket-Proxy anbinden, der CONTAINERS, NETWORKS und INFO zum Lesen freigibt. Der Docker-Socket selbst gehört nicht ins Netz.' : undefined,
+    text: kind.id === 'docker'
+      ? 'Nur über einen Socket-Proxy anbinden, der CONTAINERS, NETWORKS und INFO zum Lesen freigibt. Der Docker-Socket selbst gehört nicht ins Netz.'
+      : kind.id === 'unraid'
+        ? 'Disks und SMART-Werte werden nie automatisch oder regelmäßig gelesen, damit schlafende Festplatten im Ruhemodus bleiben. Abfrage nur manuell nach Bestätigung.'
+        : undefined,
     fields: [
       { key: 'name', label: 'Name', value: i?.name ?? kind.name, required: true },
       { key: 'base_url', label: 'Adresse', value: i?.base_url ?? '', required: true, placeholder: a[2], hint: kind.secret ? 'Im lokalen Netz. Ist sie neu, wird der Zugang erneut gebraucht' : 'Im lokalen Netz' },
@@ -62,17 +71,16 @@ export async function integrationForm(kind: { id: string; name: string; secret: 
       { key: 'enabled', label: 'Regelmäßig abgleichen', type: 'check', value: i?.enabled ?? true },
       { key: 'on_start', label: 'Auch beim Start abgleichen', type: 'check', value: i?.on_start ?? true },
       ...(kind.id === 'unraid' || kind.id === 'docker' ? [{ key: 'archive', label: 'Verschwundene Container archivieren', type: 'check' as const, value: o.archive ?? true }] : []),
-      ...(kind.id === 'unraid' ? [{ key: 'disks', label: 'Disks lesen', type: 'check' as const, value: o.disks ?? false }] : []),
     ],
     ok: i ? 'Speichern' : 'Anlegen und prüfen',
     submit: async (v) => {
       const options: Record<string, unknown> = { ...o };
+      delete options.disks;
       if ('archive' in v) options.archive = v.archive;
-      if ('disks' in v) options.disks = v.disks;
       if ('site' in v) { if (v.site.trim()) options.site = v.site.trim(); else delete options.site; }
       if ('host' in v) { if (v.host) options.host = +v.host; else delete options.host; }
       const body = { kind: kind.id, name: v.name, base_url: v.base_url, secret: v.secret ?? '', enabled: v.enabled, on_start: v.on_start, interval_min: Math.round(+v.interval_min) || 0, options };
-      if (i) { await put('/integrations/' + i.id, body); done(i.id, body.secret !== '' || body.base_url !== i.base_url || options.disks !== o.disks || options.site !== o.site); }
+      if (i) { await put('/integrations/' + i.id, body); done(i.id, body.secret !== '' || body.base_url !== i.base_url || options.site !== o.site); }
       else done((await post<{ id: number }>('/integrations', body)).id, true);
     },
   };

@@ -2,6 +2,25 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.0 (18.12.2026)
+
+### Hinzugefügt
+- **Seite „Alle Netze“ (`#/netze`):** steht als erster Eintrag unter „Netze“ und zeigt alle VLANs als Karten sowie darunter eine kompakte, durchsuchbare Übersichtstabelle aller aktuell vergebenen IP-Adressen (`IP`, `Netz`, `Gerät`, `Hostname`, `Status`).
+- **10er-Adressraster neben der Netztabelle:** zeigt 10 Adressen je Zeile, wahlweise links oder rechts neben der Tabelle (`Einstellungen → Darstellung`). Ein Button in der Kopfzeile blendet das Raster mit einer 160-ms-Slide-Animation ein und aus. Abweichende und zuletzt gesehene Adressen haben eine eigene schraffierte Darstellung mit Punktmarkierung (getrennt vom gestrichelten Archiv-Zustand).
+- **Kuratierte Farben für Adressbereiche und Tags:** feste, kontrastgeprüfte 9-Farben-Auswahl in beiden Farbschemata (`Erika` und `Blaupause`, jeweils dunkel und hell). Auswahl über Farbpunkte (mit Textname) direkt unter `Einstellungen → Bereiche & Tags`.
+- **Vollständige Strukturverwaltung unter `Einstellungen → Bereiche & Tags`:** Netze (VLANs), Adressbereiche (Einteilungen je Netz) und Tags lassen sich anlegen, bearbeiten und entfernen, ohne eingetragene Geräte zu löschen. Kategorien und eigene Felder bleiben darunter erhalten.
+- **Einstellungen als Tabs über Zahnrad-Button:** Ein einzelnes Zahnrad-Symbol unten in der Seitenleiste öffnet `Einstellungen` mit einer übersichtlichen Tab-Leiste (`Darstellung`, `Bereiche & Tags`, `Anbindungen`, `Allgemein`, `Module`, `Export`, `Sicherung`, `Sicherheit`).
+
+### Geändert
+- **Schlankere Seitenleiste:** Keine freien IP-Zahlen neben den Netzen (nur noch Zähler bei offenen Konflikten/Hinweisen). Der Zusatz „manuell“ hinter „Datenträger“ entfällt; das Modul erscheint weiterhin nur, wenn es aktiviert ist.
+- **Klarere Netztabelle:** Spalte „Verbindung / Uplink“ entfällt in der Standard-Netztabelle zugunsten von `IP`, `Objekt`, `Hostname`, `MAC`, `Status` und `Quelle`. Tastaturnavigation im 10er-Raster nutzt `±1` / `±10`.
+- **Unraid-Datenträger nur manuell nach Bestätigung:** Das automatische und regelmäßige Lesen von Disks und SMART-Werten entfällt vollständig (auch bei „Jetzt abgleichen“, in der Prüfung M0 und bei Altlasten in den Optionen), damit schlafende Festplatten im Ruhemodus bleiben. Abfragen laufen ausschließlich über den eigenen Endpunkt `POST /api/v1/integrations/{id}/disks` nach expliziter Bestätigung mit Warnhinweis (in `Anbindungen` und unter `Datenträger`).
+- **Direkte Pflege von Datenträgern:** Disks lassen sich unter `Datenträger` direkt manuell anlegen (`+ Disk`) und zeilenweise bearbeiten (Stift-Symbol). Manuelle Werte werden durch spätere einmalige Abfragen nie überschrieben. Das Dialogformular blendet für Disks leere netz- und containerbezogene Felder aus und nennt `Host` eindeutig „Eingebaut in“.
+- **Einheitliche Begriffe:** „Adressraster“, „Adressbereiche“, „nur eingetragen“, „nicht beobachtet“ (nie „frei“) gemäß [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+
+### Update
+Migration 0007 ergänzt eine optionale Spalte `color` (Index `0` bis `8`) an `ip_range` und `tag`. Nodus.nx sichert die Datenbank vorher automatisch; bestehende Daten bleiben unverändert.
+
 ## 1.0.2 (10.12.2026)
 
 ### Behoben

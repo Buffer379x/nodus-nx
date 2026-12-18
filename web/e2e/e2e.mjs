@@ -26,10 +26,10 @@ const ds = () => p.evaluate(() => ({ ...document.documentElement.dataset }));
 
 await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
-await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Darstellung'; });
+await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
 await t('leerer Bericht lädt ein', async () => { await go('uebersicht'); return /Noch ist nichts eingetragen/.test(await main()); });
-await t('Netz anlegen', async () => { await p.click('#main button.pri'); await field('Name').fill('Werkstatt'); await field('Präfix').fill('10.77.50.0/99'); await dlg('Anlegen').click(); await p.locator('[role=dialog] .err').waitFor(); await field('Präfix').fill('10.77.50.0/24'); await field('VLAN').fill('50'); await field('Gateway').fill('10.77.50.1'); await dlg('Anlegen').click(); await gone(); await wait(400); return (await p.locator('.cell[data-cell]').count()) === 256 && (await p.textContent('h1')) === '50 Werkstatt'; });
+await t('Netz anlegen', async () => { await p.click('#main button.pri'); await field('Name').fill('Werkstatt'); await field('Präfix').fill('10.77.50.0/99'); await dlg('Anlegen').click(); await p.locator('[role=dialog] .err').waitFor(); await field('Präfix').fill('10.77.50.0/24'); await field('VLAN').fill('50'); await field('Gateway').fill('10.77.50.1'); await dlg('Anlegen').click(); await gone(); await wait(400); return (await p.locator('.bx10[data-cell]').count()) === 256 && (await p.textContent('h1')) === '50 Werkstatt'; });
 await t('Eintrag an Adresse', async () => { await p.click('[data-cell="10.77.50.7"]'); await p.locator('.det').getByRole('button', { name: 'Eintrag' }).click(); await field('Name').fill('Bohrwerk'); await field('Art').selectOption('iot'); await field('MAC').fill('00:00:5e:00:53:f1'); await dlg('Anlegen').click(); await gone(); await wait(400); return (await p.textContent('h1')) === 'Bohrwerk' && /10\.77\.50\.7/.test(await main()); });
 await t('Wert festlegen', async () => { const r = p.locator('[data-row="f-name"]'); await r.click(); await p.keyboard.press('o'); await p.keyboard.type('Bohrwerk Nord'); await p.keyboard.press('Enter'); await wait(400); return (await p.textContent('h1')) === 'Bohrwerk Nord'; });
 await t('Bearbeiten mit Schlagwort und Feld', async () => { await p.locator('.acts').getByRole('button', { name: 'Bearbeiten' }).click(); await field('Standort').fill('Werkstatt'); await field('Schlagwörter').fill('laut, alt'); await field('Kategorie').fill('Maschinen'); await dlg('Speichern').click(); await gone(); await wait(400); const x = await main(); return /laut/.test(x) && /Maschinen/.test(x); });
@@ -77,9 +77,11 @@ await t('IP kopieren', async () => { await p.keyboard.press('y'); await wait(100
 await t('Enter öffnet', async () => { await p.keyboard.press('Enter'); await wait(400); return (await p.evaluate(() => location.hash)).startsWith('#/geraet/'); });
 await t('Palette findet Objekt', async () => { await p.keyboard.press('Control+k'); await p.locator('.pal input').fill('medien'); await wait(300); await p.keyboard.press('Enter'); await wait(400); return (await p.textContent('h1')) === 'medienserver' && /atlas/.test(await p.textContent('.path')); });
 await t('Palette springt zur Adresse', async () => { await p.keyboard.press('/'); await p.locator('.pal input').fill('10.77.33.20'); await wait(300); await p.locator('.pi', { hasText: 'im Raster' }).click(); await wait(500); return /10\.77\.33\.20/.test(await p.textContent('.det')) && /Konflikt/.test(await p.textContent('.det')); });
-await t('Raster mit Tasten', async () => { await p.focus('#main'); await p.keyboard.press('m'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown'); await wait(100); return /10\.77\.33\.37/.test(await p.textContent('.det .t')) && (await p.evaluate(() => document.activeElement.dataset.cell)) === '10.77.33.37'; });
-await t('Reservieren und entfernen', async () => { await p.locator('.det').getByRole('button', { name: 'Reservieren' }).click(); await field('Bezeichnung').fill('Reserve'); await dlg('Anlegen').click(); await gone(); await wait(400); const a = await p.locator('[data-cell="10.77.33.37"]').getAttribute('class'); await p.locator('tr.rng', { hasText: 'Reserve' }).getByRole('button', { name: 'entfernen' }).click(); await wait(400); return /reserved/.test(a) && !/reserved/.test(await p.locator('[data-cell="10.77.33.37"]').getAttribute('class')); });
-await t('Legende blendet aus', async () => { await p.locator('.lg button', { hasText: 'DHCP' }).click(); const n = await p.locator('.cell.dhcp.off').count(); await p.locator('.lg button', { hasText: 'DHCP' }).click(); return n > 80; });
+await t('Raster mit Tasten', async () => { await p.focus('#main'); await p.keyboard.press('m'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown'); await wait(100); return /10\.77\.33\.31/.test(await p.textContent('.det .t')) && (await p.evaluate(() => document.activeElement.dataset.cell)) === '10.77.33.31'; });
+await t('Reservieren und entfernen', async () => { await p.locator('.det').getByRole('button', { name: 'Reservieren' }).click(); await field('Bezeichnung').fill('Reserve'); await dlg('Anlegen').click(); await gone(); await wait(400); const a = await p.locator('[data-cell="10.77.33.31"]').getAttribute('class'); await p.locator('tr.rng', { hasText: 'Reserve' }).getByRole('button', { name: 'entfernen' }).click(); await wait(400); return /reserved/.test(a) && !/reserved/.test(await p.locator('[data-cell="10.77.33.31"]').getAttribute('class')); });
+await t('Legende blendet aus', async () => { await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); const n = await p.locator('.bx10.dhcp.off').count(); await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); return n > 80; });
+await t('Raster ein- und ausblenden', async () => { await p.getByRole('button', { name: 'Adressraster ausblenden' }).click(); await wait(200); const off = await p.locator('.ws10.map-hidden').count(); await p.getByRole('button', { name: 'Adressraster einblenden' }).click(); await wait(200); return off === 1 && (await p.locator('.ws10.map-hidden').count()) === 0; });
+await t('Alle Netze Übersicht', async () => { await go('netze'); await p.locator('.nm-card').first().waitFor(); const cards = await p.locator('.nm-card').count(); await p.fill('#allNetSearch', '10.77.33.20'); await wait(100); const hits = await p.locator('tbody tr').count(); await p.fill('#allNetSearch', ''); await p.focus('#main'); return cards >= 1 && hits >= 1; });
 await t('Konflikt prüfen', async () => { await p.keyboard.press('g'); await p.keyboard.press('p'); await wait(400); const x = await main(); return /10\.77\.33\.20/.test(x) && /Fernseher/.test(x) && /Drucker/.test(x); });
 await t('Navigation per Tastatur', async () => { await p.focus('#main'); await p.keyboard.press('e'); await wait(100); await p.keyboard.press('Home'); for (let i = 0; i < 40; i++) { await p.keyboard.press('ArrowDown'); if ((await p.evaluate(() => document.activeElement.dataset.node)) === 'h-' + s.atlas.id) break; } await p.keyboard.press('ArrowRight'); await wait(400); const x = await p.textContent('#tree'); await p.keyboard.press('Enter'); await wait(400); return /Container/.test(x) && (await p.textContent('h1')) === 'atlas'; });
 await t('Gerät: Kinder, Angeschlossenes', async () => { const x = await main(); await go('inventar'); return /Läuft hier/.test(x) && /medienserver/.test(x) && /Verteiler/.test(x); });
@@ -110,9 +112,34 @@ await t('Zeilenhöhe wirkt', async () => { await go('einstellungen/darstellung')
 await t('Abschnitt ausblenden', async () => { await go('einstellungen/allgemein'); await p.getByRole('switch', { name: 'Bestand' }).click(); await wait(300); await go('uebersicht'); await wait(300); const x = await main(); await go('einstellungen/allgemein'); await p.getByRole('switch', { name: 'Bestand' }).click(); await wait(300); return !/nach Kategorie/.test(x); });
 const M = await mock(process.env.MOCK_HOST);
 const itg = (name) => p.locator('section.itg', { has: p.getByRole('heading', { name, exact: true }) });
-await t('Anbindung: falscher Schlüssel', async () => { await go('einstellungen/anbindungen'); await p.getByRole('button', { name: 'Unraid', exact: true }).click(); await field('Name').fill('Werkbank'); await field('Adresse').fill(M.url); await field('API-Schlüssel').fill('falsch'); await field('Disks lesen').check(); await dlg('Anlegen und prüfen').click(); await gone(); await itg('Werkbank').getByText('Prüfung nicht bestanden').waitFor(); return /abgelehnt/.test(await itg('Werkbank').textContent()) && (await itg('Werkbank').getByRole('button', { name: 'Jetzt abgleichen' }).count()) === 0; });
-await t('Anbindung: Prüfung bestanden', async () => { await itg('Werkbank').getByRole('button', { name: 'Bearbeiten' }).click(); if ((await field('API-Schlüssel').inputValue()) !== '') throw new Error('Schlüssel sichtbar'); await field('API-Schlüssel').fill(KEY); await dlg('Speichern').click(); await gone(); await itg('Werkbank').getByRole('button', { name: 'Jetzt abgleichen' }).waitFor(); await itg('Werkbank').getByRole('button', { name: 'Prüfbericht' }).click(); const x = await itg('Werkbank').textContent(); return /3 gemeldet, 1 gestoppt/.test(x) && !/drehbank/.test(x); });
-await t('Anbindung: Abgleich', async () => { await itg('Werkbank').getByRole('button', { name: 'Jetzt abgleichen' }).click(); await itg('Werkbank').getByText('6 Datensätze').waitFor({ timeout: 20000 }); await itg('Werkbank').getByRole('button', { name: 'Protokoll' }).click(); await itg('Werkbank').getByText(/von Hand|nach Plan/).first().waitFor(); await go('inventar?q=quelle:unraid'); await wait(500); return (await p.locator('tr.er').count()) === 6; });
+await t('Anbindung: falscher Schlüssel', async () => { await go('einstellungen/anbindungen'); await p.getByRole('button', { name: 'Unraid', exact: true }).click(); if ((await p.getByLabel('Disks automatisch lesen').count()) !== 0) throw new Error('Disk-Automatik vorhanden'); await field('Name').fill('Werkbank'); await field('Adresse').fill(M.url); await field('API-Schlüssel').fill('falsch'); await dlg('Anlegen und prüfen').click(); await gone(); await itg('Werkbank').getByText('Prüfung nicht bestanden').waitFor(); return /abgelehnt/.test(await itg('Werkbank').textContent()) && (await itg('Werkbank').getByRole('button', { name: 'Jetzt abgleichen' }).count()) === 0; });
+await t('Anbindung: Prüfung bestanden', async () => { await itg('Werkbank').getByRole('button', { name: 'Bearbeiten' }).click(); if ((await field('API-Schlüssel').inputValue()) !== '') throw new Error('Schlüssel sichtbar'); await field('API-Schlüssel').fill(KEY); await dlg('Speichern').click(); await gone(); await itg('Werkbank').getByRole('button', { name: 'Jetzt abgleichen' }).waitFor(); await itg('Werkbank').getByRole('button', { name: 'Prüfbericht' }).click(); const x = await itg('Werkbank').textContent(); return /3 gemeldet, 1 gestoppt/.test(x) && !/drehbank/.test(x) && /nie automatisch/.test(x); });
+await t('Anbindung: Abgleich ohne Disks', async () => { await itg('Werkbank').getByRole('button', { name: 'Jetzt abgleichen' }).click(); await itg('Werkbank').getByText('5 Datensätze').waitFor({ timeout: 20000 }); await itg('Werkbank').getByRole('button', { name: 'Protokoll' }).click(); await itg('Werkbank').getByText(/von Hand|nach Plan/).first().waitFor(); await go('inventar?q=quelle:unraid'); await wait(500); return (await p.locator('tr.er').count()) === 5; });
+await t('Disks nur manuell nach Bestätigung', async () => {
+  await go('einstellungen/module');
+  await p.getByRole('switch', { name: 'Datenträger' }).click();
+  await p.locator('.tn', { hasText: 'Datenträger' }).waitFor();
+  try {
+    await go('einstellungen/anbindungen');
+    await itg('Werkbank').getByRole('button', { name: 'Disks abfragen' }).waitFor();
+    await itg('Werkbank').getByRole('button', { name: 'Disks abfragen' }).click();
+    const dialog = await p.getByRole('dialog').textContent();
+    if (!/Ruhemodus/.test(dialog) || !/Manuelle Einträge/.test(dialog)) throw new Error('Warnhinweis fehlt');
+    await dlg('Einmalig abfragen').click();
+    await gone();
+    await wait(400);
+    await itg('Werkbank').getByRole('button', { name: 'Protokoll' }).click();
+    await itg('Werkbank').getByText('Disks (einmalig)').first().waitFor({ timeout: 10000 });
+    const total = (await api('GET', '/entities?q=' + encodeURIComponent('quelle:unraid'))).total;
+    return total === 6;
+  } finally {
+    await go('einstellungen/module');
+    if (await p.getByRole('switch', { name: 'Datenträger' }).isChecked()) {
+      await p.getByRole('switch', { name: 'Datenträger' }).click();
+      await wait(300);
+    }
+  }
+});
 await t('Gast am Host, Disk eingebaut', async () => { await go('geraet/' + (await p.evaluate(async () => (await (await fetch('/api/v1/entities?q=drehbank')).json()).rows[0].id))); const x = await main(); return /Werkbank/.test(x) && /beispiel\/drehbank:1/.test(x) && /10\.77\.50\.31/.test(x) && /Datensätze/.test(x); });
 await t('Manueller Wert verdeckt die Quelle', async () => { await p.locator('[data-row="f-image"]').click(); await p.keyboard.press('o'); await p.keyboard.type('eigenes/bild'); await p.keyboard.press('Enter'); await p.locator('.sh.dif').waitFor(); const a = await p.locator('.sh.dif').textContent(); await p.locator('[data-row="f-image"]').getByRole('button', { name: 'aufheben' }).click(); await wait(400); return /drehbank:1/.test(a) && (await p.locator('.sh.dif').count()) === 0; });
 await t('Zusammenführen mit Wahl', async () => {
@@ -180,6 +207,29 @@ await t('Job ergänzen und verknüpfen', async () => { await p.locator('table.jo
 await t('Eigener Job', async () => { await go('backup'); await p.locator('.acts').getByRole('button', { name: 'Job' }).click(); await field('Name').fill('Schlüsselbund'); await field('Uhrzeit').fill('25:00'); await dlg('Anlegen').click(); await p.locator('.dlg .err').waitFor(); await field('Uhrzeit').fill('04:15'); await field('Sonntag').uncheck(); await dlg('Anlegen').click(); await gone(); await p.locator('h1', { hasText: 'Schlüsselbund' }).waitFor(); const x = await main(); if (!/Mo, Di, Mi, Do, Fr, Sa 04:15/.test(x) || !/ohne Rückmeldung/.test(x)) throw new Error(x.slice(0, 300)); await p.locator('.acts').getByRole('button', { name: 'Löschen' }).click(); await dlg('Löschen').click(); await gone(); await wait(300); return (await api('GET', '/jobs')).length === 2; });
 await t('Bericht nennt fehlgeschlagenen Job', async () => { await go('uebersicht'); await wait(300); return /Backup-Job.*zuletzt fehlgeschlagen/s.test(await main()); });
 await t('Datenträger über alle Hosts', async () => { await go('datentraeger'); await p.locator('table.grp-t tbody tr').first().waitFor(); const x = await main(); return /Archivplatte/.test(x) && /atlas/.test(x) && (await p.locator('table.grp-t th', { hasText: 'Host' }).count()) === 1; });
+await t('Datenträger manuell anlegen und bearbeiten', async () => {
+  await go('datentraeger');
+  await p.locator('.acts').getByRole('button', { name: 'Disk anlegen' }).click();
+  await p.getByRole('dialog', { name: 'Neuer Datenträger' }).waitFor();
+  if ((await p.getByRole('dialog').getByLabel('Hostname').count()) !== 0) throw new Error('Hostname sichtbar');
+  await field('Name').fill('Reserveplatte');
+  await field('Eingebaut in').selectOption(String(s.atlas.id));
+  await field('Modell').fill('HD-8000');
+  await dlg('Anlegen').click();
+  await gone();
+  await p.locator('h1', { hasText: 'Reserveplatte' }).waitFor();
+  await go('datentraeger');
+  await p.getByRole('button', { name: 'Disk Reserveplatte bearbeiten' }).click();
+  await p.getByRole('dialog', { name: 'Datenträger bearbeiten' }).waitFor();
+  await field('Standort').fill('Schrank');
+  await dlg('Speichern').click();
+  await gone();
+  await wait(400);
+  const ok = /Schrank/.test(await main()) && /HD-8000/.test(await main());
+  const id = (await api('GET', '/entities?q=Reserveplatte')).rows[0]?.id;
+  if (id) await api('DELETE', '/entities/' + id);
+  return ok;
+});
 await t('Topologie', async () => { await go('einstellungen/module'); await p.getByRole('switch', { name: 'Topologie' }).click(); await p.locator('.tn', { hasText: 'Topologie' }).click(); await p.locator('svg.topo a').first().waitFor(); const a = await p.locator('table[aria-label=Baum] tbody tr').count(); await p.getByRole('button', { name: 'alles', exact: true }).click(); await wait(200); const c = await p.locator('table[aria-label=Baum] tbody tr').count(); if (!(c > a)) throw new Error(a + ' ' + c); await p.locator('svg.topo a[aria-label="atlas"]').click(); await p.locator('h1', { hasText: /^atlas$/ }).waitFor(); });
 await t('Seite schreiben, verlinken, abhaken', async () => {
   await go('einstellungen/module'); await p.getByRole('switch', { name: 'Seiten' }).click(); await p.locator('.tn', { hasText: 'Seiten' }).waitFor(); await go('seiten'); await p.getByRole('button', { name: 'Seite anlegen' }).click(); await field('Titel').fill('Neustart'); await dlg('Anlegen').click(); await gone();
@@ -212,7 +262,7 @@ await t('Fokus bleibt im Dialog', async () => { await p.keyboard.press('?'); awa
 
 // Breiten, Themes, Schemata, Helligkeit
 const ids = await p.evaluate(async () => { const m = await (await fetch('/api/v1/meta')).json(), j = await (await fetch('/api/v1/jobs')).json(); const g = await (await fetch('/api/v1/pages')).json(); return { page: g[0].id, job: j.find((x) => x.name === 'Fotos').id, iot: m.networks.find((n) => n.name === 'IoT').id, v6: m.networks.find((n) => n.name === 'Heim v6').id, g: m.networks.find((n) => n.name === 'Gäste').id }; });
-const routes = { uebersicht: 'uebersicht', inventar: 'inventar', netz: 'netz/' + ids.iot + '?ip=10.77.33.20', netz22: 'netz/' + ids.g, v6: 'netz/' + ids.v6, geraet: 'geraet/' + s.atlas.id, container: `geraet/${s.atlas.id}/container`, disks: `geraet/${s.atlas.id}/disk`, backup: 'backup', job: 'backup/' + ids.job, datentraeger: 'datentraeger', topologie: 'topologie', seiten: 'seiten', seite: 'seiten/' + ids.page, schreiben: 'seiten/' + ids.page + '?bearbeiten=1', pruefen: 'pruefen', verlauf: 'verlauf', allgemein: 'einstellungen/allgemein', darstellung: 'einstellungen/darstellung', module: 'einstellungen/module', felder: 'einstellungen/felder', sicherung: 'einstellungen/sicherung', sicherheit: 'einstellungen/sicherheit' };
+const routes = { uebersicht: 'uebersicht', inventar: 'inventar', netze: 'netze', netz: 'netz/' + ids.iot + '?ip=10.77.33.20', netz22: 'netz/' + ids.g, v6: 'netz/' + ids.v6, geraet: 'geraet/' + s.atlas.id, container: `geraet/${s.atlas.id}/container`, disks: `geraet/${s.atlas.id}/disk`, backup: 'backup', job: 'backup/' + ids.job, datentraeger: 'datentraeger', topologie: 'topologie', seiten: 'seiten', seite: 'seiten/' + ids.page, schreiben: 'seiten/' + ids.page + '?bearbeiten=1', pruefen: 'pruefen', verlauf: 'verlauf', allgemein: 'einstellungen/allgemein', darstellung: 'einstellungen/darstellung', module: 'einstellungen/module', felder: 'einstellungen/felder', sicherung: 'einstellungen/sicherung', sicherheit: 'einstellungen/sicherheit' };
 for (const theme of ['nodus', 'strang']) for (const scheme of ['erika', 'blaupause']) for (const mode of ['dark', 'light']) {
   const reduced = scheme === 'blaupause' || mode === 'light';
   await go('einstellungen/darstellung'); await p.setViewportSize({ width: 1440, height: 900 });

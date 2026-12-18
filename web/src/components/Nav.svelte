@@ -5,7 +5,6 @@
   import { get } from '../lib/api';
   import { GROUP } from '../lib/format';
   import type { Ref } from '../lib/types';
-  import { SETTINGS } from '../views/settings/pages';
   import Brand from './Brand.svelte';
   import Glyph from './Glyph.svelte';
   import Icon from './Icon.svelte';
@@ -35,7 +34,10 @@
         { id: 'a-p', label: 'Prüfen', icon: 'git-compare', href: 'pruefen', ct: t.review, mark: t.review ? 'err' : undefined },
         { id: 'a-v', label: 'Verlauf', icon: 'history', href: 'verlauf' },
       ] },
-      { id: 'netze', label: 'Netze', children: t.networks.map((n) => ({ id: 'n-' + n.id, label: n.name, pre: n.vlan ? String(n.vlan).padStart(3) : n.v6 ? ' v6' : '  –', href: 'netz/' + n.id, ct: n.count, mark: n.conflict ? 'err' : undefined, load: n.count ? 'network/' + n.id : undefined, children: list('network/' + n.id, (x) => device(x.entity, last(x.ip), 'n' + n.id)) })) },
+      { id: 'netze', label: 'Netze', children: [
+        { id: 'n-all', label: 'Alle Netze', icon: 'grid-dots', href: 'netze' },
+        ...t.networks.map((n) => ({ id: 'n-' + n.id, label: n.name, pre: n.vlan ? String(n.vlan).padStart(3) : n.v6 ? ' v6' : '  –', href: 'netz/' + n.id, ct: n.review || undefined, mark: n.conflict ? 'err' : undefined, load: n.count ? 'network/' + n.id : undefined, children: list('network/' + n.id, (x) => device(x.entity, last(x.ip), 'n' + n.id)) })),
+      ] },
       { id: 'hosts', label: 'Hosts', children: t.hosts.map((h) => {
         const p = 'host/' + h.entity.id, all = loaded.get(p) ?? [], n = h.container + h.vm + h.disk + h.other;
         const part = (k: string, kind: string, f: (r: Ref) => boolean) => { const l = all.filter((x) => f(x.entity)); return l.length ? [{ id: `h-${h.entity.id}-${k}`, label: GROUP[kind].many, href: `geraet/${h.entity.id}/${kind}`, ct: l.length, children: l.map((x) => device(x.entity, '', k)) }] : []; };
@@ -47,7 +49,6 @@
         ...(app.module('topology') ? [{ id: 'm-t', label: 'Topologie', icon: 'topology-star-3', href: 'topologie' }] : []),
         ...(app.module('pages') ? [{ id: 'm-p', label: 'Seiten', icon: 'note', href: 'seiten', ct: t.pages.length, children: t.pages.map((p) => ({ id: 'p-' + p.id, label: p.title, icon: 'note', href: 'seiten/' + p.id })) }] : []),
       ] },
-      { id: 'system', label: 'System', children: [{ id: 's-e', label: 'Einstellungen', icon: 'settings', href: 'einstellungen', children: SETTINGS.map((s) => ({ id: 's-' + s.id, label: s.name, icon: s.icon, href: 'einstellungen/' + s.id })) }] },
     ].filter((r) => r.children.length) as Node[];
   });
   const flat = $derived.by(() => {
@@ -56,10 +57,10 @@
     walk(nodes, 0, '');
     return out;
   });
-  const path = $derived(app.route.path === 'einstellungen' ? 'einstellungen/allgemein' : app.route.path);
-  const selected = $derived(flat.find((x) => x.n.href === path)?.n.id ?? flat.find((x) => x.n.href === app.route.parts[0] + (app.route.parts[1] ? '/' + app.route.parts[1] : ''))?.n.id ?? (path.startsWith('einstellungen') ? 's-e' : ''));
+  const path = $derived(app.route.path === 'einstellungen' ? 'einstellungen/darstellung' : app.route.path);
+  const selected = $derived(flat.find((x) => x.n.href === path)?.n.id ?? flat.find((x) => x.n.href === app.route.parts[0] + (app.route.parts[1] ? '/' + app.route.parts[1] : ''))?.n.id ?? '');
   const focusable = $derived(flat.some((x) => x.n.id === current) ? current : selected || flat[0]?.n.id);
-  $effect(() => { if (path.startsWith('einstellungen')) open.add('s-e'); if (path.startsWith('inventar/')) open.add('a-i'); });
+  $effect(() => { if (path.startsWith('inventar/')) open.add('a-i'); });
 
   function toggle(n: Node, on = !open.has(n.id)) {
     if (on) { open.add(n.id); if (n.load && !loaded.has(n.load)) load(n.load); } else open.delete(n.id);
@@ -97,7 +98,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <span class="tw" onclick={(e) => { if (kids) { e.stopPropagation(); toggle(n); } }}>{#if kids}<Icon name="chevron-right" />{:else if n.st}<Glyph name={n.st.archived ? 'unknown' : n.st.status} css={n.st.status === 'online' ? 'ok' : 'mut'} />{/if}</span>
         {#if n.icon}<Icon name={n.icon} />{/if}{#if n.pre}<span class="pre">{n.pre}</span>{/if}<span class="lb">{n.label}</span>
-        {#if n.mark}<Glyph name={n.mark} css="dan" />{/if}{#if n.ct !== undefined}<span class="ct">{n.ct}</span>{/if}
+        {#if n.mark}<Glyph name={n.mark} css="dan" />{/if}{#if n.ct !== undefined}<span class="ct" class:badge={n.id.startsWith('n-') && n.id !== 'n-all'}>{n.ct}</span>{/if}
       </div>
     {/each}
   </div>
@@ -106,5 +107,6 @@
     <span class="sp"></span>
     <button class="tool" aria-pressed={app.mode === 'dark'} onclick={() => app.setMode('dark')} title="Dunkel" aria-label="Dunkel"><Icon name="moon" /></button>
     <button class="tool" aria-pressed={app.mode === 'light'} onclick={() => app.setMode('light')} title="Hell" aria-label="Hell"><Icon name="sun" /></button>
+    <a class="tool" href="#/einstellungen" aria-current={app.route.parts[0] === 'einstellungen' ? 'page' : undefined} title="Einstellungen" aria-label="Einstellungen"><Icon name="settings" /></a>
   </div>
 </nav>

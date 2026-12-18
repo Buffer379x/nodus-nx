@@ -87,7 +87,7 @@ mod tests {
     fn states() {
         let mut n = net(1, "10.77.1.0/24");
         n.gateway = Some("10.77.1.1".parse().unwrap());
-        let r = |a: &str, b: &str, k: &str| Range { id: 0, from: a.parse().unwrap(), to: b.parse().unwrap(), kind: k.into(), label: None };
+        let r = |a: &str, b: &str, k: &str| Range { id: 0, from: a.parse().unwrap(), to: b.parse().unwrap(), kind: k.into(), label: None, color: None };
         n.ranges = vec![r("10.77.1.100", "10.77.1.199", "dhcp"), r("10.77.1.150", "10.77.1.150", "reserved")];
         let mut old = ent(3, "alt", vec![iface(None, vec![addr("10.77.1.9", Some(1))])]);
         old.archived_at = Some(1);

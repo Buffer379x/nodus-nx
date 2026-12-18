@@ -206,7 +206,7 @@ impl Store {
                 if moved {
                     sqlx::query("UPDATE integration SET tls_pin = NULL WHERE id = ?").bind(id).execute(&mut *tx).await?;
                 }
-                if moved || !x.secret.is_empty() || before["site"] != options["site"] || before["disks"] != options["disks"] {
+                if moved || !x.secret.is_empty() || before["site"] != options["site"] {
                     sqlx::query("UPDATE integration SET passed = 0, report = NULL, checked_at = NULL, state = 'new', diagnosis = NULL, message = NULL, failures = 0, next_run = NULL WHERE id = ?").bind(id).execute(&mut *tx).await?;
                 }
                 id
@@ -321,6 +321,12 @@ impl Store {
             .execute(&mut *tx)
             .await?;
         sqlx::query("DELETE FROM sync_run WHERE integration_id = ?1 AND id <= (SELECT id FROM sync_run WHERE integration_id = ?1 ORDER BY id DESC LIMIT 1 OFFSET 200)").bind(id).execute(&mut *tx).await?;
+        if r.origin == "disks" {
+            // Einmalige Disk-Abfrage protokolliert sich, ohne den Plan-Abgleich zu beeinflussen.
+            tx.commit().await?;
+            self.touched();
+            return Ok(());
+        }
         sqlx::query("UPDATE integration SET state = ?1, diagnosis = ?2, message = ?3, last_run = ?4, last_ok = CASE WHEN ?1 = 'ok' THEN ?4 ELSE last_ok END, next_run = ?5, failures = ?6 WHERE id = ?7")
             .bind(state)
             .bind(&code)

@@ -51,12 +51,17 @@
   });
 
   const guest = $derived(v.kind === 'container' || v.kind === 'vm');
+  const isDisk = $derived(v.kind === 'disk');
   const list = (k: string): FormField => ({ key: k, label: FIELD[k] });
   const others = $derived(refs.filter((r) => r.id !== spec.id));
   const fields = $derived<FormField[]>([
     { ...list('name'), required: true }, { ...list('kind'), type: 'select', options: meta.kinds.map((k) => [k.id, k.name]) },
-    { ...list('category'), list: meta.categories.map((c) => c.name), hint: 'Neue Namen werden angelegt' }, list('hostname'),
-    { ...list('host'), type: 'select', options: [['', 'eigenständig'], ...others.map((r): [string, string] => [String(r.id), r.name])] }, list('location'), list('vendor'), list('model'), list('os'), { ...list('url'), placeholder: 'http://' },
+    { ...list('category'), list: meta.categories.map((c) => c.name), hint: 'Neue Namen werden angelegt' },
+    ...(!isDisk || v.hostname ? [list('hostname')] : []),
+    { key: 'host', label: isDisk ? 'Eingebaut in' : FIELD.host, type: 'select', options: [['', 'eigenständig'], ...others.map((r): [string, string] => [String(r.id), r.name])] },
+    list('location'), list('vendor'), list('model'),
+    ...(!isDisk || v.os ? [list('os')] : []),
+    ...(!isDisk || v.url ? [{ ...list('url'), placeholder: 'http://' }] : []),
     ...(guest || v.image || v.netmode || v.ports ? [list('image'), list('netmode'), list('ports')] : []),
   ]);
   const cfs = $derived<FormField[]>(meta.fields.map((f) => ({ key: String(f.id), label: f.name, type: f.type === 'select' || f.type === 'bool' ? 'select' : f.type === 'date' ? 'date' : 'text', options: f.type === 'bool' ? [['', ''], ['ja', 'ja'], ['nein', 'nein']] : [['', ''], ...f.options.map((o): [string, string] => [o, o])] })));
@@ -83,9 +88,9 @@
   }
 </script>
 
-<Layer label={spec.id ? 'Eintrag bearbeiten' : 'Neuer Eintrag'} {close} css="dlg wide">
+<Layer label={spec.id ? (isDisk ? 'Datenträger bearbeiten' : 'Eintrag bearbeiten') : (isDisk ? 'Neuer Datenträger' : 'Neuer Eintrag')} {close} css="dlg wide">
   <form class="pf" bind:this={form} onsubmit={submit}>
-    <div class="q"><b class="cut">{spec.id ? `${before.name ?? ''} bearbeiten` : 'Neuer Eintrag'}</b><button type="button" class="tool" onclick={close} aria-label="Schließen"><Icon name="x" /></button></div>
+    <div class="q"><b class="cut">{spec.id ? `${before.name ?? ''} bearbeiten` : (isDisk ? 'Neuer Datenträger' : 'Neuer Eintrag')}</b><button type="button" class="tool" onclick={close} aria-label="Schließen"><Icon name="x" /></button></div>
     <div class="dl">
       {#if ready}
         <div class="g2">

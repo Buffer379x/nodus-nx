@@ -26,6 +26,7 @@
     review: () => import('./views/Review.svelte'),
     history: () => import('./views/History.svelte'),
     group: () => import('./views/Group.svelte'),
+    networks: () => import('./views/Networks.svelte'),
   };
   const parts = $derived(app.route.parts);
   const modal = $derived(!!app.layer || !!app.form || !!app.entityForm);
@@ -87,6 +88,7 @@
     <div class="scrim" role="presentation" onclick={() => (app.drawer = false)}></div>
     {#if parts[0] === 'uebersicht'}<Report />
     {:else if parts[0] === 'inventar'}{#key app.route.path}<Inventory view={parts[1] ? +parts[1] : null} />{/key}
+    {:else if parts[0] === 'netze'}<Lazy load={lazy.networks} props={{}} />
     {:else if parts[0] === 'netz'}{#key parts[1]}<Network id={+parts[1]} />{/key}
     {:else if parts[0] === 'geraet'}{#key parts[1] + (parts[2] ?? '')}{#if parts[2]}<Lazy load={lazy.group} props={{ host: +parts[1], kind: parts[2] }} />{:else}<Device id={+parts[1]} />{/if}{/key}
     {:else if parts[0] === 'backup' && on('backup')}{#if parts[1]}{#key parts[1]}<Lazy load={lazy.job} props={{ id: +parts[1] }} />{/key}{:else}<Lazy load={lazy.backup} props={{}} />{/if}
@@ -95,7 +97,7 @@
     {:else if parts[0] === 'seiten' && on('pages')}{#if parts[1]}{#key parts[1]}<Lazy load={lazy.note} props={{ id: +parts[1] }} />{/key}{:else}<Lazy load={lazy.pages} props={{}} />{/if}
     {:else if parts[0] === 'pruefen'}<Lazy load={lazy.review} props={{}} />
     {:else if parts[0] === 'verlauf'}<Lazy load={lazy.history} props={{}} />
-    {:else if parts[0] === 'einstellungen'}<Lazy load={lazy.settings} props={{ page: parts[1] ?? 'allgemein' }} />
+    {:else if parts[0] === 'einstellungen'}<Lazy load={lazy.settings} props={{ page: parts[1] ?? 'darstellung' }} />
     {:else}<Missing />{/if}
     <StatusBar />
   </div>

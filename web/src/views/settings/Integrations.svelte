@@ -34,6 +34,17 @@
     if (x) app.say(x.result === 'error' ? `${i.name}: ${x.message}` : `${i.name}: ${counts(x)}`, x.result === 'error' ? 'warn' : '');
     if (open === i.id) await log(i, true);
   }
+  const readDisks = (i: Integration) =>
+    app.confirm(
+      `Disks von „${i.name}“ abfragen`,
+      'Disks und SMART-Werte werden jetzt einmalig gelesen. Das kann schlafende Festplatten aus dem Ruhemodus wecken. Manuelle Einträge und geänderte Werte bleiben unverändert.',
+      'Einmalig abfragen',
+      async () => {
+        const x = await act(i, 'liest Disks', () => post<Run | null>(`/integrations/${i.id}/disks`));
+        if (x) app.say(x.result === 'error' ? `${i.name}: ${x.message}` : `${i.name}: Disks gelesen — ${counts(x)}`, x.result === 'error' ? 'warn' : '');
+        if (open === i.id) await log(i, true);
+      },
+    );
   async function log(i: Integration, keep = false) {
     if (open === i.id && !keep) { open = null; return; }
     runs = (await app.run(() => get<Run[]>(`/integrations/${i.id}/runs`))) ?? [];
@@ -51,11 +62,12 @@
     ok: 'Entfernen', danger: true, submit: async (v) => { await del(`/integrations/${i.id}${v.what === 'discard' ? '?discard=true' : ''}`); await r.reload(); },
   });
   const SIGN: Record<string, [string, string]> = { ok: ['+', 'ok'], info: ['=', 'mut'], warn: ['!', 'warn'], fail: ['−', 'dan'] };
-  const ORIGIN: Record<string, string> = { schedule: 'nach Plan', manual: 'von Hand' };
+  const ORIGIN: Record<string, string> = { schedule: 'nach Plan', manual: 'von Hand', disks: 'Disks (einmalig)' };
 </script>
 
 <section class="sec"><div class="h"><h2>Anbindungen</h2><span class="mut">{r.data?.items.length ?? ''}</span></div>
   <p class="set-n tx2">Angebundene Systeme werden nur gelesen. Abgeglichen wird erst, wenn die Prüfung bestanden ist. Sie legt nichts an, und ihr Ergebnis nennt keine Namen und Adressen.</p>
+  <p class="set-n mut">Unraid-Datenträger: Disks und SMART-Werte werden nie automatisch oder regelmäßig gelesen, damit schlafende Festplatten im Ruhemodus bleiben. Abfragen erfolgen ausschließlich einmalig nach Bestätigung.</p>
   <div class="acts2">{#each r.data?.kinds ?? [] as k (k.id)}<button class="btn" onclick={() => integrationForm(k, undefined, async (id) => { await r.reload(); const i = r.data?.items.find((x) => x.id === id); if (i) check(i); })}><Icon name="plus" />{k.name}</button>{/each}</div>
 </section>
 {#each r.data?.items ?? [] as i (i.id)}
@@ -72,6 +84,7 @@
       {#if i.report.fingerprint}<div class="note warn-b"><b>Fingerabdruck des Zertifikats (SHA-256)</b><p class="fp">{i.report.fingerprint}</p><button class="btn pri" onclick={() => pin(i, i.report!.fingerprint!)}>Vergleichen und anerkennen</button></div>{/if}{/if}
     <div class="acts2">
       {#if i.passed}<button class="btn pri" disabled={!!busy[i.id] || i.running} onclick={() => sync(i)}><Icon name="arrow-back-up" />Jetzt abgleichen</button>{/if}
+      {#if i.passed && i.kind === 'unraid' && app.module('disks')}<button class="btn" disabled={!!busy[i.id] || i.running} onclick={() => readDisks(i)}><Icon name="database" />Disks abfragen</button>{/if}
       <button class="btn" class:pri={!i.passed} disabled={!!busy[i.id]} onclick={() => check(i)}><Icon name="shield-lock" />Prüfen</button>
       {#if i.passed && i.report}<button class="btn" aria-expanded={open === -i.id} onclick={() => (open = open === -i.id ? null : -i.id)}>Prüfbericht</button>{/if}
       <button class="btn" onclick={() => integrationForm(r.data!.kinds.find((k) => k.id === i.kind)!, i, async (_, again) => { await r.reload(); if (again) check(i); })}><Icon name="pencil" />Bearbeiten</button>

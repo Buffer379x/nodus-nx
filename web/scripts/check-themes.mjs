@@ -2,7 +2,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 const root = new URL('../src/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
-const TOKENS = 'bg chrome raised hover sel line line2 tx tx2 mut faint acc acc-soft on-acc ok warn dan dan-soft warn-soft s-u s-r s-d s-m c-obs c-obs-tx c-res c-dhcp mark-l mark-r mark-f'.split(' ');
+const BASE = 'bg chrome raised hover sel line line2 tx tx2 mut faint acc acc-soft on-acc ok warn dan dan-soft warn-soft s-u s-r s-d s-m c-obs c-obs-tx c-res c-dhcp mark-l mark-r mark-f'.split(' ');
+const PAL = Array.from({ length: 9 }, (_, i) => [`p${i}`, `p${i}-bg`, `p${i}-bd`, `p${i}-tx`]).flat();
+const TOKENS = [...BASE, ...PAL];
 const bad = [];
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const lum = (h) => rgb(h).map((c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
@@ -20,6 +22,7 @@ for (const id of schemes) {
     const need = (fg, bgs, min) => bgs.forEach((b) => { const r = ratio(t[fg], t[b]); if (r < min) bad.push(`${id} ${mode}: ${fg} auf ${b} nur ${r.toFixed(2)}:1, nötig ${min}:1`); });
     for (const fg of ['tx', 'tx2', 'mut', 'acc', 'ok', 'warn', 'dan', 's-u', 's-r', 's-d', 's-m']) need(fg, ['bg', 'chrome'], 4.5);
     need('mut', ['hover', 'sel'], 4.5); need('tx', ['raised', 'hover', 'sel', 'acc-soft', 'dan-soft', 'warn-soft'], 4.5); need('on-acc', ['acc'], 4.5); need('c-obs-tx', ['c-obs'], 4.5); need('line2', ['bg', 'chrome'], 3);
+    for (let i = 0; i < 9; i++) { need(`p${i}`, [`p${i}-bg`], 4.5); need(`p${i}-tx`, [`p${i}`], 4.5); }
   }
 }
 const themes = readdirSync(new URL('themes/', root), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);

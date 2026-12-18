@@ -6,8 +6,12 @@
   import Switch from '../../components/Switch.svelte';
   const MODES: [string, string][] = [['dark', 'Dunkel'], ['light', 'Hell'], ['system', 'wie das System']];
   const ROWS: [string, string][] = [['22', 'eng'], ['24', 'normal'], ['28', 'weit']];
+  const MAPPOS: [string, string][] = [['left', 'Links'], ['right', 'Rechts']];
 </script>
 
+<section class="sec"><div class="h"><h2>Adressraster</h2><span class="mut">10 Adressen je Zeile neben der Tabelle</span></div>
+  <div class="or"><div><b>Position neben der Tabelle</b><p>Ein- und Ausblenden geht jederzeit direkt im Netz mit dem Raster-Button.</p></div><div class="oc"><Seg value={app.mapPos} options={MAPPOS} label="Position des Adressrasters" change={(v) => app.setAppearance({ map_pos: v })} /></div></div>
+  <div class="or"><div><b>Beim Öffnen anzeigen</b><p>Legt fest, ob das 10er-Adressraster beim Öffnen eines Netzes eingeblendet startet.</p></div><div class="oc"><Switch on={app.mapOpen} label="Adressraster beim Öffnen anzeigen" change={(v) => app.setAppearance({ map_open: v })} /></div></div></section>
 <section class="sec"><div class="h"><h2>Theme</h2><span class="mut">Schrift, Maße und Markierung</span></div>
   <div class="smps">{#each THEMES as t (t.id)}<button class="thc" data-theme={t.id} aria-pressed={app.theme.id === t.id} onclick={() => app.setAppearance({ theme: t.id })}><b>{t.name}</b><span class="thc-s" aria-hidden="true">atlas 10.77.20.<b>10</b> online</span><p>{t.text}</p></button>{/each}</div></section>
 <section class="sec"><div class="h"><h2>Farbschema</h2><span class="mut">Jedes passt zu jedem Theme</span></div>
