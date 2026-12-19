@@ -17,7 +17,9 @@
   const r = resource<NetDetail>(() => '/networks/' + id);
   const d = $derived(r.data), n = $derived(r.data?.network);
   let picked = $state<string | null>(null), pickedRow = $state<string | null>(null), hot = $state<string | null>(null);
+  let areaMenuOpen = $state(false);
   const hide = new SvelteSet<string>();
+  const activeRanges = new SvelteSet<number>();
 
   const loadedNetworkId = $derived(d?.network.id);
   $effect(() => {
@@ -87,13 +89,14 @@
   const gridRows = $derived.by(() => {
     if (!map || !d) return [];
     const wide = d.cells.length > 256;
-    const out: { start: string; items: { ip: string; last: number; raw: string; cls: string; color: number | null }[] }[] = [];
+    const out: { start: string; items: { ip: string; last: number; raw: string; cls: string; color: number | null; rangeId: number | null }[] }[] = [];
     for (let i = 0; i < d.cells.length; i += 10) {
       const items = [];
       for (let j = 0; j < 10 && i + j < d.cells.length; j++) {
         const x = ip4(base + i + j);
         const raw = d.cells[i + j];
-        items.push({ ip: x, last: (base + i + j) % 256, raw, cls: cellClass(raw, x), color: rangeAt(x)?.color ?? null });
+        const rg = rangeAt(x);
+        items.push({ ip: x, last: (base + i + j) % 256, raw, cls: cellClass(raw, x), color: rg?.color ?? null, rangeId: rg?.id ?? null });
       }
       const o3 = Math.floor((base + i) / 256) % 256;
       const o4 = (base + i) % 256;
@@ -101,6 +104,36 @@
     }
     return out;
   });
+
+  function isRangeDim(addr: string): boolean {
+    if (!activeRanges.size || !n || !isV4(addr)) return false;
+    const v = num4(addr);
+    return !n.ranges.some((rg) => activeRanges.has(rg.id) && isV4(rg.from) && num4(rg.from) <= v && num4(rg.to) >= v);
+  }
+
+  function toggleRangeFilter(rg: Range) {
+    if (activeRanges.has(rg.id)) {
+      activeRanges.delete(rg.id);
+    } else {
+      activeRanges.add(rg.id);
+      pick(rg.from);
+    }
+  }
+
+  function rangeStats(rg: Range): { used: number; total: number | null; pct: number } {
+    if (!d || !isV4(rg.from) || !isV4(rg.to)) return { used: 0, total: null, pct: 0 };
+    const from = num4(rg.from);
+    const to = num4(rg.to);
+    const total = Math.max(1, to - from + 1);
+    const ips = new Set<string>();
+    for (const m of d.members) {
+      if (m.entity.archived || m.state === 'historical' || !isV4(m.ip)) continue;
+      const v = num4(m.ip);
+      if (v >= from && v <= to) ips.add(m.ip);
+    }
+    const used = ips.size;
+    return { used, total, pct: Math.min(100, Math.round((used / total) * 100)) };
+  }
 
   type Line = { key: string; m?: Member; r?: Range; gw?: boolean; at: number };
   const lines = $derived.by((): Line[] => {
@@ -199,6 +232,12 @@
   }
 
   function key(e: KeyboardEvent) {
+    if (e.key === 'Escape' && areaMenuOpen && !app.form && !app.entityForm && !app.layer) {
+      e.preventDefault();
+      e.stopPropagation();
+      areaMenuOpen = false;
+      return;
+    }
     if (e.key === 'm' && map && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).matches('input,textarea,select') && !app.form && !app.entityForm && !app.layer && isV4(ip)) {
       if ((e.target as HTMLElement).closest('#hex')) return;
       e.preventDefault();
@@ -211,11 +250,15 @@
     }
   }
 
+  function closeAreaOnOutside(e: MouseEvent) {
+    if (areaMenuOpen && !(e.target as Element)?.closest?.('.map-flt-wrap')) areaMenuOpen = false;
+  }
+
   const stateLbl = (c: string) => (c === 'sugg' ? 'abweichend' : CELL[c] ?? c);
   const label = (c: string, x: string) => `${x}, ${stateLbl(c)}${d!.members.filter((m) => m.ip === x).map((m) => ', ' + m.entity.name).join('')}`;
 </script>
 
-<svelte:window onkeydown={key} />
+<svelte:window onkeydown={key} onclick={closeAreaOnOutside} />
 
 {#snippet acts()}{#if n}
   {#if map}
@@ -257,17 +300,42 @@
             <aside class="map10" aria-label="Adressraster">
               <div class="map10-top">
                 <h2>Adressraster</h2>
-                <span class="mut">10/Zeile</span>
-              </div>
-              {#if n.ranges.length}
-                <div class="area-pills">
-                  {#each n.ranges as rg (rg.id)}
-                    <button class="apill" data-c={rg.color != null ? String(rg.color) : undefined} onclick={() => pick(rg.from)} title="{rg.label || rg.type}: {rg.from}–{rg.to}">
-                      <i></i>{rg.label || (rg.type === 'dhcp' ? 'DHCP' : 'Bereich')}
+                {#if n.ranges.length}
+                  <div class="map-flt-wrap">
+                    <button
+                      class="btn map-flt"
+                      class:active={activeRanges.size > 0}
+                      aria-expanded={areaMenuOpen}
+                      aria-haspopup="true"
+                      onclick={() => (areaMenuOpen = !areaMenuOpen)}
+                      title="Adressbereiche filtern"
+                    >
+                      <Icon name="filter" />Bereiche{#if activeRanges.size}<em>{activeRanges.size}</em>{/if}
                     </button>
-                  {/each}
-                </div>
-              {/if}
+                    {#if areaMenuOpen}
+                      <div class="map-flt-pop" role="menu" aria-label="Adressbereiche filtern">
+                        {#each n.ranges as rg (rg.id)}
+                          <button
+                            class="map-flt-item"
+                            role="menuitemcheckbox"
+                            aria-checked={activeRanges.has(rg.id)}
+                            data-c={rg.color != null ? String(rg.color) : undefined}
+                            onclick={() => toggleRangeFilter(rg)}
+                            title="{rg.from}{rg.to !== rg.from ? ' – ' + rg.to : ''}"
+                          >
+                            <i class="dot"></i>
+                            <span class="lb">{rg.label || (rg.type === 'dhcp' ? 'DHCP' : 'Bereich')}</span>
+                            <span class="mono mut">{short(rg.from)}{rg.to !== rg.from ? '–' + short(rg.to) : ''}</span>
+                          </button>
+                        {/each}
+                        {#if activeRanges.size}
+                          <button class="map-flt-reset" onclick={() => activeRanges.clear()}>Filter zurücksetzen</button>
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
+                {/if}
+              </div>
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
               <div class="grid10" id="hex" role="group" aria-label="Adressraster {n.cidr}, mit Pfeiltasten bewegen" onkeydown={gridKey}>
                 {#each gridRows as gr (gr.start)}
@@ -277,7 +345,7 @@
                       <button
                         class="bx10 {it.cls}"
                         class:sel={it.ip === ip}
-                        class:off={hide.has(it.cls)}
+                        class:off={hide.has(it.cls) || isRangeDim(it.ip)}
                         data-c={it.color != null ? String(it.color) : undefined}
                         data-cell={it.ip}
                         tabindex={it.ip === ip ? 0 : -1}
@@ -294,7 +362,7 @@
               </div>
               <div class="g10-lg" role="group" aria-label="Zustände ein- und ausblenden">
                 {#each tally as [s, k]}
-                  <button class:wide={s === 'unknown' || s === 'documented'} aria-pressed={!hide.has(s)} onclick={() => (hide.has(s) ? hide.delete(s) : hide.add(s))}>
+                  <button aria-pressed={!hide.has(s)} onclick={() => (hide.has(s) ? hide.delete(s) : hide.add(s))}>
                     <span class="sw10 bx10 {s}" aria-hidden="true"></span>
                     <span>{stateLbl(s)}</span>
                     <em>{k}</em>
@@ -334,11 +402,26 @@
               <tbody>
                 {#each lines as l (l.key)}
                   {#if l.r}
-                    <tr class="rng rng-h" data-c={l.r.color != null ? String(l.r.color) : undefined}>
+                    {@const st = rangeStats(l.r)}
+                    <tr class="rng rng-h rng-c" data-c={l.r.color != null ? String(l.r.color) : undefined}>
                       <td colspan="8">
-                        <span class="tag-chip" data-c={l.r.color != null ? String(l.r.color) : undefined}><i></i>{l.r.label || (l.r.type === 'dhcp' ? 'DHCP-Bereich' : 'Adressbereich')}</span>
-                        &ensp;<span class="mono mut">{short(l.r.from)}{l.r.to !== l.r.from ? ' – ' + short(l.r.to) : ''}</span>
-                        {#if l.r.type === 'dhcp'}<span class="kind-pill">DHCP</span>{/if}
+                        <div class="rng-c-wrap">
+                          <div class="rng-c-left">
+                            <div class="rng-c-title">
+                              {l.r.label || (l.r.type === 'dhcp' ? 'DHCP-Bereich' : 'Adressbereich')}
+                              <span class="kind-pill">{l.r.type === 'dhcp' ? 'DHCP' : 'reserviert'}</span>
+                            </div>
+                            <div class="rng-c-sub mono">
+                              {l.r.from}{l.r.to !== l.r.from ? ' – ' + l.r.to : ''}{st.total !== null ? ` · ${st.total} ${st.total === 1 ? 'Adresse' : 'Adressen'}` : ''}
+                            </div>
+                          </div>
+                          {#if st.total !== null}
+                            <div class="rng-c-right" title="{st.used} beobachtet oder eingetragen, {st.total - st.used} nicht beobachtet">
+                              <span class="mono">{st.used} / {st.total}</span>
+                              <span class="mini-bar" aria-hidden="true"><span style:width="{st.pct}%"></span></span>
+                            </div>
+                          {/if}
+                        </div>
                       </td>
                     </tr>
                   {:else if l.gw || l.m}

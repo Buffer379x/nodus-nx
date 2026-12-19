@@ -2,6 +2,13 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.6 (19.12.2026)
+
+### Geändert
+- **Adressraster-Filter im Dropdown:** Der Hinweis `10/Zeile` und die Bereichsleiste über den IP-Blöcken entfallen; ein **`Bereiche`**-Button im Rasterkopf öffnet die Filterung als Popover. Die IP-Blöcke beginnen dadurch in jedem VLAN unabhängig von der Anzahl der Bereiche an derselben Position.
+- **Raster-Legende sauber tabellarisch:** Alle Einträge (inkl. `nicht beobachtet`) sitzen in einer einheitlichen Spaltenstruktur mit rechtsbündigen Zahlen untereinander statt über die ganze Zeilenbreite gestreckt.
+- **Adressbereichs-Köpfe in VLAN-Tabellen (Variante C mit Farbverlauf):** Jeder Bereich zeigt einen ruhigen Gruppenkopf mit Art-Pill, vollem IP-Bereich, Adressanzahl, Zählung und Mini-Belegungsbalken. Der linke Bereich des Gruppenkopfs und der zugehörigen IP-Zellen trägt einen weichen Farbverlauf in der Bereichsfarbe ins neutrale Grau.
+
 ## 1.1.5 (19.12.2026)
 
 ### Geändert

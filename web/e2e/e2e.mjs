@@ -1,4 +1,4 @@
-// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.5). Aufruf: node e2e.mjs <url> [ordner für Bilder]
+// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.6). Aufruf: node e2e.mjs <url> [ordner für Bilder]
 // MOCK_HOST: private Adresse, unter der die Instanz diesen Rechner erreicht, etwa das Gateway des Docker-Netzes.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { KEY, mock, state as world } from './mock.mjs';
@@ -30,7 +30,7 @@ await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
 await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
-await t('Version in der Statusleiste', async () => /v1\.1\.5/.test(await p.textContent('.status .ver')));
+await t('Version in der Statusleiste', async () => /v1\.1\.6/.test(await p.textContent('.status .ver')));
 await t('Leeres Dashboard ohne +Netz', async () => {
   await go('dashboard');
   const txt = await main();
@@ -284,6 +284,27 @@ await t('Reservieren mit visueller Farbauswahl im Popup', async () => {
   const res = iot.ranges.find((r) => r.label === 'Reserve');
   if (res) await api('DELETE', `/networks/${iot.id}/ranges/${res.id}`);
   return /reserved/.test(cls) && rngBtns === 0 && areaDotText.trim() === '' && tagDotText === '' && addBtns >= 2 && !hasCore;
+});
+await t('Raster-Filter im Dropdown ohne Versatz, Legende in einer Spalte und Variante C', async () => {
+  const topText = await p.textContent('.map10-top');
+  if (/10\/Zeile/.test(topText)) throw new Error('10/Zeile noch sichtbar');
+  const gridBefore = await p.evaluate(() => Math.round(document.querySelector('#hex').getBoundingClientRect().top));
+  await p.locator('.map-flt').click();
+  await p.locator('.map-flt-pop').waitFor();
+  const gridOpen = await p.evaluate(() => Math.round(document.querySelector('#hex').getBoundingClientRect().top));
+  if (Math.abs(gridBefore - gridOpen) > 1) throw new Error(`Raster verrutscht: ${gridBefore} -> ${gridOpen}`);
+  await p.locator('.map-flt-item').first().click();
+  await wait(100);
+  const off = await p.locator('.bx10.off').count();
+  await p.locator('.map-flt-reset').click();
+  await p.keyboard.press('Escape');
+  await wait(100);
+  if ((await p.locator('.map-flt-pop').count()) !== 0) throw new Error('Filter-Popover schließt nicht mit Esc');
+  const rights = await p.evaluate(() => [...document.querySelectorAll('.g10-lg em')].map((el) => Math.round(el.getBoundingClientRect().right)));
+  const aligned = rights.length >= 2 && Math.max(...rights) - Math.min(...rights) <= 1;
+  const rngSub = await p.locator('.rng-c .rng-c-sub').first().textContent();
+  const hasBar = (await p.locator('.rng-c .mini-bar span').count()) >= 1;
+  return off > 100 && aligned && /10\.77\.33\.100/.test(rngSub) && /10\.77\.33\.199/.test(rngSub) && hasBar;
 });
 await t('Legende blendet aus', async () => { await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); const n = await p.locator('.bx10.dhcp.off').count(); await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); return n > 80; });
 await t('Raster ein- und ausblenden', async () => { await p.getByRole('button', { name: 'Adressraster ausblenden' }).click(); await wait(200); const off = await p.locator('.ws10.map-hidden').count(); await p.getByRole('button', { name: 'Adressraster einblenden' }).click(); await wait(200); return off === 1 && (await p.locator('.ws10.map-hidden').count()) === 0; });
