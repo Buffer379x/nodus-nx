@@ -14,7 +14,7 @@
     <a class="brand-s" href="#/dashboard" aria-label="Nodus.nx, zum Dashboard"><Brand word={false} /></a>
     <ol>{#each crumbs as [t, h]}<li>{#if h}<a href="#/{h}">{t}</a>{:else}{t}{/if}</li>{/each}<li><h1>{title}</h1></li></ol>
     <div class="acts">{@render acts?.()}{#if hasInspector}<button class="btn hide-s insp-b" aria-pressed={app.insp} aria-keyshortcuts="i" onclick={() => app.toggleInsp()}><Icon name="info-circle" />Inspektor</button>{/if}</div>
-    <button class="find" onclick={() => { app.query = ''; app.layer = 'palette'; }} aria-keyshortcuts="Control+K /" aria-label="Suchen oder Befehl" title="Suchen oder Befehl (Strg K)"><Icon name="search" /><span>Suchen oder Befehl</span><kbd>Strg K</kbd></button>
+    <button class="find" onclick={() => { app.query = ''; app.layer = 'palette'; }} aria-keyshortcuts="Control+K" aria-label="Suchen oder Befehl" title="Suchen oder Befehl (Strg K)"><Icon name="search" /><span>Suchen oder Befehl</span><kbd>Strg K</kbd></button>
     <button class="tool srch" onclick={() => { app.query = ''; app.layer = 'palette'; }} aria-label="Suchen oder Befehl"><Icon name="search" /></button>
   </div>
   <main class="main" id="main" tabindex="-1">{@render children()}</main>

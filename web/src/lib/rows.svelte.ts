@@ -23,8 +23,10 @@ class Rows {
   }
   open() {
     if (this.control) return this.control.open();
-    const h = this.current()?.dataset.href;
-    if (h) location.hash = '#/' + h;
+    const cur = this.current();
+    if (!cur) return;
+    if (cur.dataset.href) location.hash = '#/' + cur.dataset.href;
+    else cur.click();
   }
   ip() { return this.control ? this.control.ip() : (this.current()?.dataset.ip ?? document.querySelector<HTMLElement>('#main [data-main-ip]')?.dataset.mainIp ?? null); }
 }

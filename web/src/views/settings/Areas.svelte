@@ -1,11 +1,10 @@
 <script lang="ts">
   import { app } from '../../lib/app.svelte';
-  import { del, post, put } from '../../lib/api';
-  import { PALETTE, plural } from '../../lib/format';
+  import { del, put } from '../../lib/api';
+  import { PALETTE } from '../../lib/format';
   import { networkForm, rangeForm } from '../../lib/forms';
-  import type { Named, Network, Range } from '../../lib/types';
+  import type { Network, Range } from '../../lib/types';
   import Icon from '../../components/Icon.svelte';
-  import Fields from './Fields.svelte';
 
   const m = $derived(app.meta!);
 
@@ -32,43 +31,13 @@
         }),
       `Farbe für „${r.label || (r.type === 'dhcp' ? 'DHCP' : 'Bereich')}“ geändert`,
     );
-
-  const tagForm = (t?: Named) =>
-    (app.form = {
-      title: t ? `Tag „${t.name}“ bearbeiten` : 'Neuer Tag',
-      fields: [
-        { key: 'name', label: 'Name', value: t?.name, required: true },
-        {
-          key: 'color',
-          label: 'Farbe',
-          type: 'color',
-          value: t?.color != null ? String(t.color) : '',
-        },
-      ],
-      ok: 'Speichern',
-      submit: (v) => {
-        const body = { name: v.name, color: v.color === '' ? null : +v.color };
-        return t ? put(`/labels/tags/${t.id}`, body) : post('/labels/tags', body);
-      },
-    });
-
-  const setTagColor = (t: Named, color: number) =>
-    app.run(() => put(`/labels/tags/${t.id}`, { name: t.name, color }), `Farbe für Tag „${t.name}“ geändert`);
-
-  const dropTag = (t: Named) =>
-    app.confirm(
-      'Tag löschen',
-      `„${t.name}“ wird bei ${plural(t.count, 'Eintrag', 'Einträgen')} entfernt. Die Einträge bleiben erhalten.`,
-      'Löschen',
-      () => del(`/labels/tags/${t.id}`),
-    );
 </script>
 
 <section class="sec">
   <div class="h">
     <h2>VLANs</h2>
     <span class="mut">{m.networks.length}</span>
-    <button class="r btn pri" onclick={() => networkForm()}><Icon name="plus" />Netz</button>
+    <button class="r btn pri" onclick={() => networkForm()}><Icon name="plus" />Hinzufügen</button>
   </div>
   {#if m.networks.length}
     <table>
@@ -83,8 +52,8 @@
             <td class="w-m mono mut">{n.gateway ?? '–'}</td>
             <td class="n acts-td">
               <div class="row-acts">
-                <button class="tool" onclick={() => networkForm(n)} aria-label="Netz {n.name} bearbeiten" title="Bearbeiten"><Icon name="pencil" /></button>
-                <button class="tool" onclick={() => dropNet(n)} aria-label="Netz {n.name} entfernen" title="Entfernen"><Icon name="trash" /></button>
+                <button class="tool" onclick={() => networkForm(n)} aria-label="VLAN {n.name} bearbeiten" title="Bearbeiten"><Icon name="pencil" /></button>
+                <button class="tool" onclick={() => dropNet(n)} aria-label="VLAN {n.name} entfernen" title="Entfernen"><Icon name="trash" /></button>
               </div>
             </td>
           </tr>
@@ -92,7 +61,7 @@
       </tbody>
     </table>
   {:else}
-    <p class="set-n mut">Noch keine Netze angelegt.</p>
+    <p class="set-n mut">Noch keine VLANs angelegt.</p>
   {/if}
 </section>
 
@@ -101,7 +70,7 @@
     <div class="h">
       <h2>Adressbereiche · {n.vlan ? `VLAN ${n.vlan} ` : ''}{n.name}</h2>
       <span class="mut w-m">{n.cidr}</span>
-      <button class="r btn" onclick={() => rangeForm(n.id)}><Icon name="plus" />Bereich</button>
+      <button class="r btn pri" onclick={() => rangeForm(n.id)}><Icon name="plus" />Hinzufügen</button>
     </div>
     {#if n.ranges.length}
       {#each n.ranges as r (r.id)}
@@ -129,41 +98,7 @@
         </div>
       {/each}
     {:else}
-      <p class="set-n mut">Noch keine Adressbereiche in diesem Netz.</p>
+      <p class="set-n mut">Noch keine Adressbereiche in diesem VLAN.</p>
     {/if}
   </section>
 {/each}
-
-<section class="sec">
-  <div class="h">
-    <h2>Tags</h2>
-    <span class="mut">{m.tags.length}</span>
-    <button class="r btn pri" onclick={() => tagForm()}><Icon name="plus" />Tag</button>
-  </div>
-  {#if m.tags.length}
-    <div class="tag-grid">
-      {#each m.tags as t (t.id)}
-        <div class="tag-card">
-          <div class="tag-card-h">
-            <span class="tag-chip" data-c={t.color != null ? String(t.color) : undefined}><i></i>{t.name}</span>
-            <div class="row-acts">
-              <span class="mut">{t.count}×</span>
-              <button class="tool" onclick={() => tagForm(t)} aria-label="Tag {t.name} bearbeiten" title="Bearbeiten"><Icon name="pencil" /></button>
-              <button class="tool" onclick={() => dropTag(t)} aria-label="Tag {t.name} löschen" title="Löschen"><Icon name="trash" /></button>
-            </div>
-          </div>
-          <div class="color-dots" role="group" aria-label="Farbe für Tag {t.name}">
-            {#each PALETTE as lbl, i}
-              <button class="cdot" data-c={String(i)} aria-pressed={t.color === i} title={lbl} aria-label="Tag {t.name}: {lbl}" onclick={() => setTagColor(t, i)}></button>
-            {/each}
-            <span class="mut">{t.color != null ? PALETTE[t.color] : 'ohne'}</span>
-          </div>
-        </div>
-      {/each}
-    </div>
-  {:else}
-    <p class="set-n mut">Noch keine Tags angelegt.</p>
-  {/if}
-</section>
-
-<Fields showTags={false} />

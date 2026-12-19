@@ -8,6 +8,7 @@
   import Modules from './settings/Modules.svelte';
   import Integrations from './settings/Integrations.svelte';
   import Areas from './settings/Areas.svelte';
+  import Fields from './settings/Fields.svelte';
   import Export from './settings/Export.svelte';
   import Backup from './settings/Backup.svelte';
   import Security from './settings/Security.svelte';
@@ -16,9 +17,10 @@
   const VIEW: Record<string, Component> = {
     allgemein: General,
     darstellung: Appearance,
-    module: Modules,
+    vlans: Areas,
+    felder: Fields,
     anbindungen: Integrations,
-    felder: Areas,
+    module: Modules,
     export: Export,
     sicherung: Backup,
     sicherheit: Security,

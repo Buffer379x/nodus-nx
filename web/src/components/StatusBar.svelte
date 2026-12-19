@@ -16,6 +16,6 @@
   <span class="sg opt">{plural(t.entities, 'Objekt', 'Objekte')}</span>
   {#if t.review}<a class="sg" href="#/pruefen"><Glyph name="err" css="dan" />{t.review.toLocaleString('de-DE')} zu prüfen</a>{:else}<span class="sg opt"><em>nichts zu prüfen</em></span>{/if}
   <div class="msg {app.message?.tone ?? ''}" role="status" aria-live="polite">{#if app.message}{app.message.text}{#if app.message.undo}&ensp;<button class="lnk" onclick={() => { const u = app.message?.undo; app.message = null; u?.(); }}>Rückgängig</button>{/if}{/if}</div>
-  <div class="hints">{#each hints as [k, x]}<span><kbd>{k}</kbd>{x}</span>{/each}<span><kbd>/</kbd>suchen</span><span><kbd>?</kbd>Tasten</span></div>
+  <div class="hints">{#each hints as [k, x]}<span><kbd>{k}</kbd>{x}</span>{/each}<span><kbd>Strg K</kbd>suchen</span><span><kbd>?</kbd>Tasten</span></div>
   {#if app.boot?.version}<span class="sg ver mono" title="Version Nodus.nx {app.boot.version}">v{app.boot.version}</span>{/if}
 </footer>

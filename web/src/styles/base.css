@@ -367,7 +367,7 @@ td.wrap input { width: 100%; max-width: 40ch; height: 22px; padding: 0 6px; back
 .vals tr > td { border-bottom: 1px solid var(--line); vertical-align: top; padding-top: 3px; padding-bottom: 3px; }
 .vals tr:hover > td { background: var(--hover); }
 /* ---- Einstellungen, Import, Export ---- */
-.set { max-width: 1060px; padding: var(--s3) var(--s4) 48px 10px; }
+.set { padding: var(--s3) var(--s4) 48px; }
 .set-n { padding: 0 10px; max-width: 84ch; }
 .or { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); min-height: 34px; }
 .or b { font-weight: 500; } .or p { color: var(--mut); max-width: 84ch; } .oc { display: flex; gap: 8px; align-items: center; }

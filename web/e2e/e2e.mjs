@@ -30,11 +30,11 @@ await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
 await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
-await t('Version in der Statusleiste', async () => /v1\.1\.2/.test(await p.textContent('.status .ver')));
+await t('Version in der Statusleiste', async () => /v1\.1\.3/.test(await p.textContent('.status .ver')));
 await t('Leeres Dashboard ohne +Netz', async () => {
   await go('dashboard');
   const txt = await main();
-  return (await p.textContent('h1')) === 'Dashboard' && /Bereiche & Tags/.test(txt) && (await p.locator('.acts').getByRole('button', { name: 'Netz' }).count()) === 0;
+  return (await p.textContent('h1')) === 'Dashboard' && /VLANs/.test(txt) && (await p.locator('.acts').getByRole('button', { name: 'Netz' }).count()) === 0;
 });
 await t('Alt-Routen leiten auf Dashboard', async () => {
   for (const r of ['uebersicht', 'inventar', 'netze']) {
@@ -46,12 +46,19 @@ await t('Navigation schlank (ohne Hosts, Inventar, Alle Netze)', async () => {
   const txt = await p.textContent('#tree');
   return /Dashboard/.test(txt) && !/Statusbericht|Alle Netze|Inventar|Hosts/.test(txt);
 });
-await t('Netz über Einstellungen anlegen', async () => {
+await t('Netz über Einstellungen → VLANs anlegen', async () => {
   await go('einstellungen');
   const firstTab = await p.locator('.set-tab').first().textContent();
   if (firstTab?.trim() !== 'Allgemein') throw new Error('Erster Tab ' + firstTab);
-  await go('einstellungen/felder');
-  await p.locator('section', { hasText: 'VLANs' }).first().getByRole('button', { name: 'Netz' }).click();
+  // Einstellungen nutzen die volle Seitenbreite.
+  const full = await p.evaluate(() => {
+    const m = document.querySelector('#main').getBoundingClientRect().width;
+    const s = document.querySelector('.set').getBoundingClientRect().width;
+    return Math.abs(m - s) < 2;
+  });
+  if (!full) throw new Error('Einstellungen nicht volle Breite');
+  await go('einstellungen/vlans');
+  await p.locator('section', { hasText: 'VLANs' }).first().getByRole('button', { name: 'Hinzufügen' }).click();
   await field('Name').fill('Werkstatt');
   await field('Präfix').fill('10.77.50.0/99');
   await dlg('Anlegen').click();
@@ -146,7 +153,7 @@ await t('Palette findet Objekt und öffnet Drawer', async () => {
   return /medienserver/.test(x) && /atlas/.test(x);
 });
 await t('Palette springt zur Adresse', async () => {
-  await p.keyboard.press('/');
+  await p.keyboard.press('Control+k');
   await p.locator('.pal input').fill('10.77.33.20');
   await wait(300);
   await p.locator('.pi', { hasText: 'im Raster' }).click();
@@ -162,7 +169,22 @@ await t('Raster und Tabelle auf gleicher Höhe', async () => {
   });
   return Math.abs(tops[0] - tops[1]) <= 1;
 });
-await t('Raster mit Tasten und Schließen im Drawer', async () => {
+await t('Raster mit Tasten (j/k, Enter, m) und Schließen im Drawer', async () => {
+  await p.focus('#main');
+  await p.keyboard.press('j');
+  await wait(80);
+  const rowIp = await p.evaluate(() => document.activeElement?.dataset?.ip ?? '');
+  if (!rowIp) throw new Error('j hat keine Zeile gewählt');
+  await p.keyboard.press('k');
+  await wait(80);
+  await p.keyboard.press('m');
+  await wait(80);
+  const cellIp = await p.evaluate(() => document.activeElement?.dataset?.cell ?? '');
+  if (!cellIp) throw new Error('m hat keine Zelle fokussiert');
+  await p.click('[data-cell="10.77.33.20"]');
+  await drawerOpen();
+  await drawer().getByRole('button', { name: 'Details schließen' }).click();
+  await drawerClosed();
   await p.focus('#main');
   await p.keyboard.press('m');
   await p.keyboard.press('ArrowRight');
@@ -190,15 +212,20 @@ await t('Reservieren mit visueller Farbauswahl im Popup', async () => {
   const rngBtns = await p.locator('tr.rng-h button').count();
   await p.keyboard.press('Escape');
   await drawerClosed();
-  // Auf Bereiche-Seite steht kein Farbname als Text hinter den Farbpunkten.
+  // Auf VLANs- und Felder-&-Tags-Seite steht kein Farbname als Text hinter den Farbpunkten.
   const back = await p.evaluate(() => location.hash.slice(2));
-  await go('einstellungen/felder');
+  await go('einstellungen/vlans');
   const areaDotText = await p.locator('.area-or .color-dots').first().textContent();
+  const addBtns = await p.locator('.sec .h .btn.pri').count();
+  await go('einstellungen/felder');
+  const tagDotText = (await p.locator('.tag-card .color-dots').count()) ? (await p.locator('.tag-card .color-dots').first().textContent()).trim() : '';
+  await go('einstellungen/module');
+  const hasCore = /Immer dabei/.test(await main());
   await go(back);
   const iot = (await api('GET', '/meta')).networks.find((n) => n.name === 'IoT');
   const res = iot.ranges.find((r) => r.label === 'Reserve');
   if (res) await api('DELETE', `/networks/${iot.id}/ranges/${res.id}`);
-  return /reserved/.test(cls) && rngBtns === 0 && areaDotText.trim() === '';
+  return /reserved/.test(cls) && rngBtns === 0 && areaDotText.trim() === '' && tagDotText === '' && addBtns >= 2 && !hasCore;
 });
 await t('Legende blendet aus', async () => { await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); const n = await p.locator('.bx10.dhcp.off').count(); await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); return n > 80; });
 await t('Raster ein- und ausblenden', async () => { await p.getByRole('button', { name: 'Adressraster ausblenden' }).click(); await wait(200); const off = await p.locator('.ws10.map-hidden').count(); await p.getByRole('button', { name: 'Adressraster einblenden' }).click(); await wait(200); return off === 1 && (await p.locator('.ws10.map-hidden').count()) === 0; });
@@ -361,7 +388,7 @@ await t('Fokus bleibt im Dialog', async () => { await p.keyboard.press('?'); awa
 
 // Breiten, Themes, Schemata, Helligkeit
 const ids = await p.evaluate(async () => { const m = await (await fetch('/api/v1/meta')).json(), j = await (await fetch('/api/v1/jobs')).json(); const g = await (await fetch('/api/v1/pages')).json(); return { page: g[0].id, job: j.find((x) => x.name === 'Fotos').id, iot: m.networks.find((n) => n.name === 'IoT').id, v6: m.networks.find((n) => n.name === 'Heim v6').id, g: m.networks.find((n) => n.name === 'Gäste').id }; });
-const routes = { dashboard: 'dashboard', netz: 'netz/' + ids.iot + '?ip=10.77.33.20', netz22: 'netz/' + ids.g, v6: 'netz/' + ids.v6, backup: 'backup', job: 'backup/' + ids.job, datentraeger: 'datentraeger', topologie: 'topologie', seiten: 'seiten', seite: 'seiten/' + ids.page, pruefen: 'pruefen', verlauf: 'verlauf', allgemein: 'einstellungen/allgemein', darstellung: 'einstellungen/darstellung', module: 'einstellungen/module', felder: 'einstellungen/felder', sicherung: 'einstellungen/sicherung', sicherheit: 'einstellungen/sicherheit' };
+const routes = { dashboard: 'dashboard', netz: 'netz/' + ids.iot + '?ip=10.77.33.20', netz22: 'netz/' + ids.g, v6: 'netz/' + ids.v6, backup: 'backup', job: 'backup/' + ids.job, datentraeger: 'datentraeger', topologie: 'topologie', seiten: 'seiten', seite: 'seiten/' + ids.page, pruefen: 'pruefen', verlauf: 'verlauf', allgemein: 'einstellungen/allgemein', darstellung: 'einstellungen/darstellung', vlans: 'einstellungen/vlans', felder: 'einstellungen/felder', module: 'einstellungen/module', sicherung: 'einstellungen/sicherung', sicherheit: 'einstellungen/sicherheit' };
 for (const theme of ['nodus', 'strang']) for (const scheme of ['erika', 'blaupause']) for (const mode of ['dark', 'light']) {
   const reduced = scheme === 'blaupause' || mode === 'light';
   await go('einstellungen/darstellung'); await p.setViewportSize({ width: 1440, height: 900 });

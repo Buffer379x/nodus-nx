@@ -45,11 +45,10 @@
     const tree = !!document.activeElement?.closest('#tree'), grid = !!document.activeElement?.closest('#hex');
     if (chord === 'g') {
       chord = '';
-      const to = { d: 'dashboard', u: 'dashboard', p: 'pruefen', v: 'verlauf', e: 'einstellungen' }[e.key];
+      const to = { d: 'dashboard', p: 'pruefen', v: 'verlauf', e: 'einstellungen' }[e.key];
       if (to) { e.preventDefault(); app.go(to); return; }
     }
     const act: Record<string, () => void> = {
-      '/': () => { app.query = ''; app.layer = 'palette'; },
       '?': () => (app.layer = 'keys'),
       g: () => { chord = 'g'; clearTimeout(chordT); chordT = setTimeout(() => (chord = ''), 1200) as unknown as number; },
       b: () => app.toggleNav(),
@@ -60,7 +59,6 @@
     };
     if (!tree && !grid) Object.assign(act, {
       j: () => rows.move(1), ArrowDown: () => rows.move(1), k: () => rows.move(-1), ArrowUp: () => rows.move(-1), Home: () => rows.move('first'), End: () => rows.move('last'),
-      x: () => rows.control?.toggle?.(),
       y: () => { const ip = rows.ip(); if (ip) app.copy(ip); else app.say('Die gewählte Zeile hat keine Adresse', 'warn'); },
     });
     if (!tree && !grid && e.key === 'Enter' && (document.activeElement === document.body || document.activeElement?.matches('#main, [data-row]'))) act.Enter = () => rows.open();

@@ -3,10 +3,10 @@
   import Icon from './Icon.svelte';
   import Layer from './Layer.svelte';
   const G: Record<string, [string, string][]> = {
-    Überall: [['/|Strg K', 'Suchen oder Befehl'], ['n', 'neuer Eintrag'], ['g|d', 'Dashboard'], ['g|p', 'Prüfen'], ['g|v', 'Verlauf'], ['g|e', 'Einstellungen'], ['e', 'Navigation ansteuern'], ['b', 'Navigation ein/aus'], ['i', 'Details ein/aus'], ['t', 'hell / dunkel']],
-    Zeilen: [['j|k|↑|↓', 'Auswahl bewegen'], ['Pos1|Ende', 'erste, letzte Zeile'], ['Enter', 'Details öffnen'], ['y', 'IP kopieren']],
-    Navigation: [['↑|↓', 'Knoten wählen'], ['←|→', 'zu- und aufklappen'], ['Enter', 'öffnen'], ['Esc', 'zurück zum Inhalt']],
-    VLAN: [['m', 'ins Adressraster'], ['Pfeile', 'Adresse wählen']],
+    Überall: [['Strg K', 'Suchen oder Befehl'], ['n', 'neuer Eintrag'], ['g|d', 'Dashboard'], ['g|p', 'Prüfen'], ['g|v', 'Verlauf'], ['g|e', 'Einstellungen'], ['e', 'Navigation ansteuern'], ['b', 'Navigation ein/aus'], ['i', 'Details ein/aus'], ['t', 'hell / dunkel']],
+    Zeilen: [['j|k|↑|↓', 'Zeile wählen'], ['Pos1|Ende', 'erste, letzte Zeile'], ['Enter', 'Details öffnen'], ['y', 'IP kopieren']],
+    Navigation: [['↑|↓', 'Eintrag wählen'], ['←|→', 'zu- und aufklappen'], ['Enter', 'öffnen'], ['Esc', 'zurück zum Inhalt']],
+    VLAN: [['m', 'ins Adressraster'], ['Pfeile', 'Adresse wählen'], ['Enter', 'Details öffnen'], ['y', 'IP kopieren']],
   };
 </script>
 

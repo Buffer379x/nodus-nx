@@ -2,6 +2,15 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.3 (19.12.2026)
+
+### Geändert
+- **Einstellungen in voller Breite:** Inhalte unter den Einstellungs-Tabs nutzen jetzt die gesamte Seitenbreite wie die Hauptseiten.
+- **Einstellungen neu aufgeteilt:** Der bisherige Tab „Bereiche & Tags“ ist getrennt in **VLANs** (VLANs und Adressbereiche) und **Felder & Tags** (Tags, Kategorien, eigene Felder). Im Tab **Module** entfällt die Tabelle „Immer dabei“.
+- **Einheitliche Hinzufügen-Buttons:** Alle Hinzufügen-Aktionen für VLANs, Adressbereiche, Tags, Kategorien und eigene Felder nutzen denselben primären Button **`+ Hinzufügen`**.
+- **Tags ohne Farbtext:** In den Einstellungen entfällt der Farbname als Text hinter den Farbpunkten auch bei den Tags.
+- **Tastenkürzel bereinigt und repariert:** Redundantes `/` entfällt (Suche ausschließlich per **`Strg K`**), ebenso nicht mehr genutzte Kürzel (`g u`, `x`). `Enter` auf gewählten Zeilen öffnet überall das Detailfenster, `m` auf VLAN-Seiten öffnet bei Bedarf das `Adressraster` und fokussiert die gewählte Zelle.
+
 ## 1.1.2 (19.12.2026)
 
 ### Geändert

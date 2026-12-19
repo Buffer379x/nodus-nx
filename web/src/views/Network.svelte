@@ -170,9 +170,14 @@
   }
 
   function key(e: KeyboardEvent) {
-    if (e.key === 'm' && map && app.mapOpen && !e.ctrlKey && !(e.target as HTMLElement).matches('input,textarea,select') && !app.form && !app.entityForm && !app.layer && isV4(ip)) {
+    if (e.key === 'm' && map && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).matches('input,textarea,select') && !app.form && !app.entityForm && !app.layer && isV4(ip)) {
       e.preventDefault();
-      document.querySelector<HTMLElement>(`[data-cell="${CSS.escape(ip)}"]`)?.focus();
+      if (!app.mapOpen) app.toggleMap();
+      tick().then(() => {
+        const el = document.querySelector<HTMLElement>(`[data-cell="${CSS.escape(ip)}"]`);
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: 'nearest' });
+      });
     }
   }
 

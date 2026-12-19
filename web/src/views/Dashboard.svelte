@@ -56,8 +56,8 @@
       <p class="load">{r.error?.message ?? 'Wird geladen …'}</p>
     {:else if !r.data.networks.length}
       <div class="empty">
-        <p><b>Noch keine Netze angelegt.</b> Netze und Bereiche legst du in den Einstellungen an, danach ordnet Nodus.nx jede Adresse automatisch zu.</p>
-        <p><a class="lnk" href="#/einstellungen/felder">Einstellungen → Bereiche &amp; Tags</a></p>
+        <p><b>Noch keine VLANs angelegt.</b> VLANs und Adressbereiche legst du in den Einstellungen an, danach ordnet Nodus.nx jede Adresse automatisch zu.</p>
+        <p><a class="lnk" href="#/einstellungen/vlans">Einstellungen → VLANs</a></p>
       </div>
     {:else}
       <div class="nm-cards">
