@@ -32,7 +32,7 @@ export function rangeForm(net: number, r?: Range, preset?: { from: string; type:
       { key: 'from', label: 'Von', value: r?.from ?? preset?.from ?? '', required: true },
       { key: 'to', label: 'Bis', value: r && r.to !== r.from ? r.to : '', hint: 'Leer für eine einzelne Adresse' },
       { key: 'label', label: 'Bezeichnung', value: r?.label ?? '' },
-      { key: 'color', label: 'Farbe', type: 'select', value: r?.color != null ? String(r.color) : '', options: [['', 'ohne Farbe'], ['0', 'Grau'], ['1', 'Blau'], ['2', 'Petrol'], ['3', 'Grün'], ['4', 'Oliv'], ['5', 'Ocker'], ['6', 'Rost'], ['7', 'Koralle'], ['8', 'Erika']] },
+      { key: 'color', label: 'Farbe', type: 'color', value: r?.color != null ? String(r.color) : '' },
     ],
     ok: r ? 'Speichern' : 'Anlegen',
     submit: async (v) => {

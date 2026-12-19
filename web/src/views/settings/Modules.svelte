@@ -7,7 +7,7 @@
     backup: ['Backup-Jobs', 'calendar-week', 'Wochenplan und Ergebnisse aus Duplicati, dazu eigene Jobs.'], disks: ['Datenträger', 'database', 'Alle Disks mit Host, Größe, Alter und SMART in einer Liste.'],
     topology: ['Topologie', 'topology-star-3', 'Uplinks vom Gateway bis zum Container.'], pages: ['Seiten', 'note', 'Anleitungen und Notizen neben den Geräten.'],
   };
-  const CORE: [string, string][] = [['Dashboard', 'list-details'], ['Netze', 'grid-dots'], ['Prüfen', 'git-compare'], ['Verlauf', 'history'], ['Einstellungen', 'settings'], ['Sicherung', 'database']];
+  const CORE: [string, string][] = [['Dashboard', 'list-details'], ['VLANs', 'grid-dots'], ['Prüfen', 'git-compare'], ['Verlauf', 'history'], ['Einstellungen', 'settings'], ['Sicherung', 'database']];
   const toggle = (id: string, v: boolean) => app.run(async () => { await put('/modules/' + id, { enabled: v }); await app.refresh(); });
 </script>
 

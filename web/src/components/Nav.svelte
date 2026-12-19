@@ -19,7 +19,7 @@
         { id: 'a-p', label: 'Prüfen', icon: 'git-compare', href: 'pruefen', ct: t.review, mark: t.review ? 'err' : undefined },
         { id: 'a-v', label: 'Verlauf', icon: 'history', href: 'verlauf' },
       ] },
-      { id: 'netze', label: 'Netze', children: t.networks.map((n) => ({
+      { id: 'netze', label: 'VLANs', children: t.networks.map((n) => ({
         id: 'n-' + n.id,
         label: n.name,
         pre: n.vlan ? String(n.vlan).padStart(3) : n.v6 ? ' v6' : '  –',
@@ -41,7 +41,7 @@
     walk(nodes, 0, '');
     return out;
   });
-  const path = $derived(app.route.path === 'einstellungen' ? 'einstellungen/darstellung' : app.route.path);
+  const path = $derived(app.route.path === 'einstellungen' ? 'einstellungen/allgemein' : app.route.path);
   const selected = $derived(flat.find((x) => x.n.href === path)?.n.id ?? flat.find((x) => x.n.href === app.route.parts[0] + (app.route.parts[1] ? '/' + app.route.parts[1] : ''))?.n.id ?? '');
   const focusable = $derived(flat.some((x) => x.n.id === current) ? current : selected || flat[0]?.n.id);
 
@@ -68,7 +68,7 @@
 <nav class="exp" id="exp" aria-label="Navigation">
   <div class="nav-h"><a class="brand" href="#/dashboard" aria-label="Nodus.nx, zum Dashboard"><Brand /></a><button class="tool" onclick={() => app.setNav(false)} aria-label="Navigation ausblenden" aria-keyshortcuts="b" title="Navigation ausblenden (b)"><Icon name="chevron-left" /></button></div>
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="tree" id="tree" role="tree" aria-label="Bereiche und Netze" bind:this={treeEl} onkeydown={key}>
+  <div class="tree" id="tree" role="tree" aria-label="Bereiche und VLANs" bind:this={treeEl} onkeydown={key}>
     {#each flat as { n, lvl, kids } (n.id)}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div class="tn" class:root={lvl === 0} role="treeitem" aria-level={lvl + 1} aria-expanded={kids ? open.has(n.id) : undefined} aria-selected={n.id === selected} data-node={n.id} tabindex={n.id === focusable ? 0 : -1} style:--lvl={lvl} onclick={() => activate(n)}>
@@ -81,7 +81,6 @@
     {/each}
   </div>
   <div class="nav-f">
-    <button class="btn" onclick={() => (app.entityForm = {})} aria-keyshortcuts="n"><Icon name="plus" />Eintrag</button>
     <span class="sp"></span>
     <button class="tool" aria-pressed={app.mode === 'dark'} onclick={() => app.setMode('dark')} title="Dunkel" aria-label="Dunkel"><Icon name="moon" /></button>
     <button class="tool" aria-pressed={app.mode === 'light'} onclick={() => app.setMode('light')} title="Hell" aria-label="Hell"><Icon name="sun" /></button>

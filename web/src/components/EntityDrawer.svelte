@@ -198,7 +198,7 @@
         </dl>
       </div>
       <div class="edrawer-f">
-        {#if ipt.cell !== 'net'}<button class="btn pri" onclick={() => (app.entityForm = { preset: { ip: ipt.ip } })}><Icon name="plus" />Eintrag anlegen</button>{/if}
+        {#if ipt.cell !== 'net'}<button class="btn pri" onclick={() => (app.entityForm = { preset: { ip: ipt.ip } })}><Icon name="plus" />Eintrag</button>{/if}
         {#if (ipt.cell === 'unknown' || ipt.cell === 'dhcp') && ipt.networkId}<button class="btn" onclick={reserve}>Reservieren</button>{/if}
         <button class="btn" onclick={() => app.copy(ipt.ip)}><Icon name="copy" />IP kopieren</button>
       </div>

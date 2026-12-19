@@ -8,7 +8,7 @@ const ls = {
 };
 export type Mode = 'dark' | 'light' | 'system';
 export interface FormField {
-  key: string; label: string; type?: 'text' | 'password' | 'number' | 'select' | 'textarea' | 'check' | 'date' | 'note'; value?: string | boolean; options?: [value: string, text: string][]; list?: string[]; hint?: string; required?: boolean; placeholder?: string; disabled?: boolean; full?: boolean;
+  key: string; label: string; type?: 'text' | 'password' | 'number' | 'select' | 'textarea' | 'check' | 'date' | 'note' | 'color'; value?: string | boolean; options?: [value: string, text: string][]; list?: string[]; hint?: string; required?: boolean; placeholder?: string; disabled?: boolean; full?: boolean;
 }
 export interface FormSpec { title: string; text?: string; fields: FormField[]; ok: string; danger?: boolean; submit: (v: Record<string, any>) => Promise<unknown> }
 export interface EntitySpec { id?: number; preset?: { ip?: string; host?: number; kind?: string } }

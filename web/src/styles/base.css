@@ -606,6 +606,11 @@ tr.ip-row td:first-child { border-left: 3px solid var(--c, transparent); }
 .cdot { width: 20px; height: 20px; border-radius: 50%; background: var(--c); border: 2px solid transparent; padding: 0; }
 .cdot:hover { outline: 1px solid var(--tx); }
 .cdot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--tx); }
+.color-field { display: grid; gap: 6px; align-content: start; }
+.color-lbl { color: var(--tx2); }
+.cdot-none { height: 22px; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line2); background: var(--bg); color: var(--mut); font-size: var(--fs-s); }
+.cdot-none:hover { color: var(--tx); border-color: var(--tx); }
+.cdot-none[aria-pressed="true"] { color: var(--tx); border-color: var(--acc); font-weight: 700; }
 .tag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 10px; }
 .tag-card { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; background: var(--chrome); display: grid; gap: 8px; }
 .tag-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -98,7 +98,7 @@
       <section class="sec">
         <div class="sec-sub-bar">
           <div><b>Vergebene IP-Adressen</b> <span class="mut">{filtered.length}</span></div>
-          <input class="inp" id="allNetSearch" type="search" placeholder="IP, Gerät, Hostname, Netz …" bind:value={query} aria-label="Vergebene IP-Adressen filtern" />
+          <input class="inp" id="allNetSearch" type="search" placeholder="IP, Gerät, Hostname, VLAN …" bind:value={query} aria-label="Vergebene IP-Adressen filtern" />
         </div>
         {#if filtered.length}
           <div class="mx">
@@ -113,7 +113,7 @@
               <thead>
                 <tr>
                   <th>IP</th>
-                  <th class="w-m">Netz</th>
+                  <th class="w-m">VLAN</th>
                   <th>Gerät</th>
                   <th class="w-m">Hostname</th>
                   <th class="n">Status</th>

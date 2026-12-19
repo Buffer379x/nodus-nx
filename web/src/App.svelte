@@ -55,7 +55,6 @@
       b: () => app.toggleNav(),
       t: () => app.setMode(app.dark ? 'light' : 'dark'),
       i: () => app.toggleDetail(),
-      h: () => document.querySelector<HTMLElement>('.hist-b')?.click(),
       n: () => (app.entityForm = {}),
       e: () => { app.setNav(true); tick().then(() => document.querySelector<HTMLElement>('#tree .tn[tabindex="0"]')?.focus()); },
     };
@@ -66,7 +65,6 @@
     });
     if (!tree && !grid && e.key === 'Enter' && (document.activeElement === document.body || document.activeElement?.matches('#main, [data-row]'))) act.Enter = () => rows.open();
     if (e.key === 'Escape' && app.detailOpen) act.Escape = () => app.closeDetail();
-    if (e.key === 'Escape' && app.hist && innerWidth <= 1240) act.Escape = () => app.toggleHist();
     if (e.key === 'Escape' && app.drawer) act.Escape = () => (app.drawer = false);
     if (e.key === 'Escape' && tree) act.Escape = () => document.getElementById('main')?.focus();
     const f = act[e.key];
@@ -94,7 +92,7 @@
     {:else if parts[0] === 'seiten' && on('pages')}{#if parts[1]}{#key parts[1]}<Lazy load={lazy.note} props={{ id: +parts[1] }} />{/key}{:else}<Lazy load={lazy.pages} props={{}} />{/if}
     {:else if parts[0] === 'pruefen'}<Lazy load={lazy.review} props={{}} />
     {:else if parts[0] === 'verlauf'}<Lazy load={lazy.history} props={{}} />
-    {:else if parts[0] === 'einstellungen'}<Lazy load={lazy.settings} props={{ page: parts[1] ?? 'darstellung' }} />
+    {:else if parts[0] === 'einstellungen'}<Lazy load={lazy.settings} props={{ page: parts[1] ?? 'allgemein' }} />
     {:else}<Missing />{/if}
     <EntityDrawer />
     <StatusBar />

@@ -41,9 +41,8 @@
         {
           key: 'color',
           label: 'Farbe',
-          type: 'select',
+          type: 'color',
           value: t?.color != null ? String(t.color) : '',
-          options: [['', 'ohne Farbe'], ...PALETTE.map((lbl, i): [string, string] => [String(i), lbl])],
         },
       ],
       ok: 'Speichern',
@@ -67,7 +66,7 @@
 
 <section class="sec">
   <div class="h">
-    <h2>Netze (VLANs)</h2>
+    <h2>VLANs</h2>
     <span class="mut">{m.networks.length}</span>
     <button class="r btn pri" onclick={() => networkForm()}><Icon name="plus" />Netz</button>
   </div>
@@ -121,7 +120,6 @@
               {#each PALETTE as lbl, i}
                 <button class="cdot" data-c={String(i)} aria-pressed={r.color === i} title={lbl} aria-label="{r.label || r.from}: {lbl}" onclick={() => setRangeColor(n, r, i)}></button>
               {/each}
-              <span class="mut">{r.color != null ? PALETTE[r.color] : 'ohne'}</span>
             </div>
             <div class="row-acts">
               <button class="tool" onclick={() => rangeForm(n.id, r)} aria-label="Bereich bearbeiten" title="Bearbeiten"><Icon name="pencil" /></button>

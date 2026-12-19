@@ -42,7 +42,7 @@
     if (!text) return [...app.recent.filter((r) => r.path !== app.route.path).slice(0, 5).map((r) => ({ g: 'Zuletzt', t: r.title, i: r.icon, s: '', run: go(r.path) })), ...views, ...actions];
     const out: Item[] = [
       ...found.entities.map((e) => ({ g: 'Objekte', t: e.name, i: KIND_ICON[e.kind] ?? 'puzzle', s: e.archived ? 'archiviert' : (e.ip ?? ''), run: () => app.openEntity(e.id) })),
-      ...found.networks.map((n) => ({ g: 'Netze', t: (n.vlan ? n.vlan + ' ' : '') + n.name, i: 'grid-dots', s: n.cidr, run: go('netz/' + n.id) })),
+      ...found.networks.map((n) => ({ g: 'VLANs', t: (n.vlan ? n.vlan + ' ' : '') + n.name, i: 'grid-dots', s: n.cidr, run: go('netz/' + n.id) })),
       ...found.jobs.map((j) => ({ g: 'Backup-Jobs', t: j.name, i: 'calendar-week', s: '', run: go('backup/' + j.id) })),
       ...found.pages.map((p) => ({ g: 'Seiten', t: p.title, i: 'note', s: '', run: go('seiten/' + p.id) })),
       ...f(views), ...f(actions),

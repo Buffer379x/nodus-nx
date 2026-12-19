@@ -134,11 +134,6 @@
     if (d && ip) syncDetail(ip);
   });
 
-  function toggleDetails() {
-    if (!app.detailOpen && app.detail?.networkId !== id) syncDetail(ip);
-    app.toggleDetail();
-  }
-
   function openForIp(addr: string, entityId?: number) {
     const target = detailFor(addr, entityId);
     if (target.kind === 'entity') app.openEntity(target.id, { ip: addr, networkId: id });
@@ -193,8 +188,8 @@
       <Icon name="grid-dots" />Raster
     </button>
   {/if}
-  <button class="btn" aria-pressed={app.detailOpen} aria-label="Details {app.detailOpen ? 'ausblenden' : 'einblenden'}" onclick={toggleDetails}>
-    <Icon name="info-circle" />Details
+  <button class="btn pri" onclick={() => (app.entityForm = {})} aria-keyshortcuts="n" aria-label="Eintrag anlegen" title="Eintrag anlegen (n)">
+    <Icon name="plus" />Eintrag
   </button>
 {/if}{/snippet}
 

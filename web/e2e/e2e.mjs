@@ -30,7 +30,7 @@ await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
 await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
-await t('Version in der Statusleiste', async () => /v1\.1\.1/.test(await p.textContent('.status .ver')));
+await t('Version in der Statusleiste', async () => /v1\.1\.2/.test(await p.textContent('.status .ver')));
 await t('Leeres Dashboard ohne +Netz', async () => {
   await go('dashboard');
   const txt = await main();
@@ -47,8 +47,11 @@ await t('Navigation schlank (ohne Hosts, Inventar, Alle Netze)', async () => {
   return /Dashboard/.test(txt) && !/Statusbericht|Alle Netze|Inventar|Hosts/.test(txt);
 });
 await t('Netz über Einstellungen anlegen', async () => {
+  await go('einstellungen');
+  const firstTab = await p.locator('.set-tab').first().textContent();
+  if (firstTab?.trim() !== 'Allgemein') throw new Error('Erster Tab ' + firstTab);
   await go('einstellungen/felder');
-  await p.locator('section', { hasText: 'Netze (VLANs)' }).getByRole('button', { name: 'Netz' }).click();
+  await p.locator('section', { hasText: 'VLANs' }).first().getByRole('button', { name: 'Netz' }).click();
   await field('Name').fill('Werkstatt');
   await field('Präfix').fill('10.77.50.0/99');
   await dlg('Anlegen').click();
@@ -59,19 +62,20 @@ await t('Netz über Einstellungen anlegen', async () => {
   await dlg('Anlegen').click();
   await gone();
   await wait(400);
+  if (!/VLANs/.test(await p.textContent('#tree'))) throw new Error('VLANs fehlt');
   await p.locator('#tree .tn', { hasText: 'Werkstatt' }).click();
   await wait(300);
   return (await p.locator('.bx10[data-cell]').count()) === 256 && (await p.textContent('h1')) === '50 Werkstatt';
 });
-await t('Netzseite ohne Bereichs-/Netz-Buttons und ohne .det-Box', async () => {
+await t('VLAN-Seite: Raster & +Eintrag, ohne Details/Verlauf-Button', async () => {
   const acts = await p.locator('.acts').textContent();
-  return /Raster/.test(acts) && /Details/.test(acts) && !/Bereich|Bearbeiten/.test(acts) && (await p.locator('.det').count()) === 0 && (await p.locator('.rng-h button').count()) === 0;
+  return /Raster/.test(acts) && /Eintrag/.test(acts) && !/Details|Bereich|Bearbeiten/.test(acts) && (await p.locator('.hist-b').count()) === 0 && (await p.locator('.det').count()) === 0 && (await p.locator('.rng-h button').count()) === 0;
 });
-await t('Netze in Navigation ohne Aufklappen', async () => (await p.locator('#tree .tn[data-node^="n-"] .tw svg').count()) === 0);
+await t('VLANs in Navigation ohne Aufklappen', async () => (await p.locator('#tree .tn[data-node^="n-"] .tw svg').count()) === 0);
 await t('Eintrag an Adresse über Slide-In-Drawer', async () => {
   await p.click('[data-cell="10.77.50.7"]');
   await drawerOpen();
-  await drawer().getByRole('button', { name: 'Eintrag anlegen' }).click();
+  await drawer().getByRole('button', { name: 'Eintrag', exact: true }).click();
   await field('Name').fill('Bohrwerk');
   await field('Art').selectOption('iot');
   await field('MAC').fill('00:00:5e:00:53:f1');
@@ -158,7 +162,7 @@ await t('Raster und Tabelle auf gleicher Höhe', async () => {
   });
   return Math.abs(tops[0] - tops[1]) <= 1;
 });
-await t('Raster mit Tasten und Details-Button', async () => {
+await t('Raster mit Tasten und Schließen im Drawer', async () => {
   await p.focus('#main');
   await p.keyboard.press('m');
   await p.keyboard.press('ArrowRight');
@@ -168,15 +172,17 @@ await t('Raster mit Tasten und Details-Button', async () => {
   await p.keyboard.press('Enter');
   await drawerOpen();
   const txt = await drawer().textContent();
-  await p.getByRole('button', { name: 'Details ausblenden' }).click();
+  await drawer().getByRole('button', { name: 'Details schließen' }).click();
   await drawerClosed();
   return /10\.77\.33\.31/.test(txt) && /nicht beobachtet/.test(txt);
 });
-await t('Reservieren im Drawer, Bereiche ohne Inline-Edit auf Netzseite', async () => {
+await t('Reservieren mit visueller Farbauswahl im Popup', async () => {
   await p.click('[data-cell="10.77.33.31"]');
   await drawerOpen();
   await drawer().getByRole('button', { name: 'Reservieren' }).click();
   await field('Bezeichnung').fill('Reserve');
+  if ((await p.locator('[role=dialog] .color-dots .cdot').count()) !== 9) throw new Error('Farbpunkte fehlen');
+  await p.locator('[role=dialog] .color-dots .cdot[data-c="3"]').click();
   await dlg('Anlegen').click();
   await gone();
   await wait(400);
@@ -184,11 +190,15 @@ await t('Reservieren im Drawer, Bereiche ohne Inline-Edit auf Netzseite', async 
   const rngBtns = await p.locator('tr.rng-h button').count();
   await p.keyboard.press('Escape');
   await drawerClosed();
-  // Löschen über Einstellungen -> Bereiche & Tags
+  // Auf Bereiche-Seite steht kein Farbname als Text hinter den Farbpunkten.
+  const back = await p.evaluate(() => location.hash.slice(2));
+  await go('einstellungen/felder');
+  const areaDotText = await p.locator('.area-or .color-dots').first().textContent();
+  await go(back);
   const iot = (await api('GET', '/meta')).networks.find((n) => n.name === 'IoT');
   const res = iot.ranges.find((r) => r.label === 'Reserve');
   if (res) await api('DELETE', `/networks/${iot.id}/ranges/${res.id}`);
-  return /reserved/.test(cls) && rngBtns === 0;
+  return /reserved/.test(cls) && rngBtns === 0 && areaDotText.trim() === '';
 });
 await t('Legende blendet aus', async () => { await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); const n = await p.locator('.bx10.dhcp.off').count(); await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); return n > 80; });
 await t('Raster ein- und ausblenden', async () => { await p.getByRole('button', { name: 'Adressraster ausblenden' }).click(); await wait(200); const off = await p.locator('.ws10.map-hidden').count(); await p.getByRole('button', { name: 'Adressraster einblenden' }).click(); await wait(200); return off === 1 && (await p.locator('.ws10.map-hidden').count()) === 0; });
@@ -198,7 +208,7 @@ await t('Alles exportieren', async () => { await go('einstellungen/export'); for
 await t('Suchfeld oben rechts', async () => { const x = await p.evaluate(() => { const r = document.querySelector('.path .find').getBoundingClientRect(); return [innerWidth - r.right, r.top, document.querySelectorAll('.exp .find').length]; }); await p.locator('.path .find').click(); await p.locator('.pal input').waitFor(); await p.keyboard.press('Escape'); await wait(100); return x[0] < 40 && x[1] < 40 && x[2] === 0; });
 await t('Verlauf filtern und laden', async () => { await go('verlauf'); await wait(300); const a = await p.locator('table.log tr').count(); await p.getByRole('button', { name: 'Ältere laden' }).click(); await wait(400); const c = await p.locator('table.log tr').count(); await p.getByLabel('Verlauf durchsuchen').fill('bohrwerk'); await wait(500); const d = await p.locator('table.log tbody tr').count(); if (!(c > a && d > 0 && d < 30)) throw new Error([a, c, d].join()); });
 
-await t('Hauptseite nur Hell und Dunkel', async () => { await go('dashboard'); const n = await p.locator('.nav-f button').allTextContents(); const l = await p.locator('.nav-f button[aria-label]').evaluateAll((x) => x.map((y) => y.ariaLabel)); return l.join() === 'Dunkel,Hell' && n.length === 3; });
+await t('Hauptseite nur Hell und Dunkel im Footer', async () => { await go('dashboard'); const n = await p.locator('.nav-f button').allTextContents(); const l = await p.locator('.nav-f button[aria-label]').evaluateAll((x) => x.map((y) => y.ariaLabel)); return l.join() === 'Dunkel,Hell' && n.length === 2; });
 await t('Hell und zurück', async () => { await p.click('.nav-f [aria-label=Hell]'); const a = (await ds()).mode; await p.click('.nav-f [aria-label=Dunkel]'); return a === 'light' && (await ds()).mode === 'dark'; });
 await t('Standard ist Nodus und Erika', async () => { const d = await ds(); return d.theme === 'nodus' && d.scheme === 'erika'; });
 await t('Theme und Schema in den Einstellungen', async () => { await go('einstellungen/darstellung'); await p.click('.thc[data-theme=strang]'); await wait(200); await p.click('.smp[data-scheme=blaupause][data-mode=light]'); await wait(300); const d = await ds(); return d.theme === 'strang' && d.scheme === 'blaupause' && d.mode === 'light' && (await p.evaluate(() => getComputedStyle(document.body).fontFamily)).includes('Atkinson'); });

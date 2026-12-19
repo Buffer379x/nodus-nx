@@ -2,6 +2,15 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.2 (19.12.2026)
+
+### Geändert
+- **VLAN-Seiten aufgeräumt:** Der Button `Details` oben rechts entfällt (Details öffnen sich weiter über das Icon je Zeile sowie beim Klick auf eine Adresse/Zeile). Der entfernte Button „Verlauf ein- und ausblenden“ entfällt ebenfalls.
+- **Umbenennung „Netze“ → „VLANs“:** Seitenleiste, Modulübersicht, Palette, Tastenübersicht, Dashboard-Spalte und `Einstellungen → Bereiche & Tags` verwenden durchgängig **VLANs**.
+- **`+ Eintrag` verschoben und vereinheitlicht:** Der Button `+ Eintrag` wandert aus dem Menü-Fußbereich in die Kopfzeile der VLAN-Seiten (dort, wo vorher `Details` saß). Im IP-Detailfenster heißt der Button ebenfalls kurz `+ Eintrag`.
+- **Einstellungen:** Der Tab **Allgemein** steht an erster Stelle (und ist Standard beim Öffnen von `#/einstellungen`).
+- **Visuelle Farbauswahl im Dialog:** Beim Anlegen und Bearbeiten von Adressbereichen und Tags wählt man die Farbe direkt über sichtbare Farbpunkte (inkl. `ohne`) statt per Textliste. In der Bereichsliste entfällt der Farbname als Text hinter den Farbpunkten.
+
 ## 1.1.1 (19.12.2026)
 
 ### Geändert
