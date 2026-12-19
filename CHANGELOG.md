@@ -2,6 +2,17 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.5 (19.12.2026)
+
+### Geändert
+- **VLAN-Tabellen:** Ein Klick auf eine Zeile wählt sie nur noch aus; das Detailfenster öffnet sich über das kleine Info-Symbol (`i`) oder per **`Enter`**.
+- **„IP kopieren“ entfernt:** Die Kopieren-Buttons in VLAN-Tabellenzeilen, am Kopf des `Adressraster` und im Detailfenster entfallen.
+- **Spalte „Tags“ ergänzt:** Sowohl VLAN-Tabellen als auch das **Dashboard** zeigen die Tags eines Eintrags als farbige Chips (im Dashboard auch durchsuchbar). Beim Anlegen und Bearbeiten von Einträgen heißt das Feld jetzt **Tags** statt „Schlagwörter“ (ebenso im Export und in der Filterbeschreibung).
+- **Kompaktere MAC-Spalte:** Der Hinweis `+1` hinter MAC-Adressen bei mehreren Schnittstellen auf derselben IP entfällt in den VLAN-Tabellen; zusätzliche MACs stehen weiterhin vollständig in den Details.
+
+### Behoben
+- **Tastaturnavigation mit Pfeiltasten (`↑` / `↓`):** `j` und `k` sind entfernt. In Listen navigieren jetzt durchgehend **`↑`** / **`↓`**, im geöffneten `Adressraster` alle vier Pfeiltasten. Nach dem Schließen des Rasters per **`m`** (oder Verlassen per **`Esc`**) funktioniert das Navigieren in der Liste wieder sofort.
+
 ## 1.1.4 (19.12.2026)
 
 ### Behoben

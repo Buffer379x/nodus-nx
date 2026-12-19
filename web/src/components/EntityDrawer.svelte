@@ -142,7 +142,6 @@
                 <div class="edrawer-ip">
                   <span class="edrawer-ipl">
                     <Ip ip={a.ip} />
-                    <button class="tool" onclick={() => app.copy(a.ip)} aria-label="IP kopieren" title="IP kopieren"><Icon name="copy" /></button>
                     {#if w}<a class="net-pill" href="#/netz/{w.id}?ip={a.ip}">{w.vlan ? `${w.vlan} · ` : ''}{w.name}</a>{:else}<span class="mut">in keinem Netz</span>{/if}
                   </span>
                   <span class="mut">
@@ -200,7 +199,6 @@
       <div class="edrawer-f">
         {#if ipt.cell !== 'net'}<button class="btn pri" onclick={() => (app.entityForm = { preset: { ip: ipt.ip } })}><Icon name="plus" />Eintrag</button>{/if}
         {#if (ipt.cell === 'unknown' || ipt.cell === 'dhcp') && ipt.networkId}<button class="btn" onclick={reserve}>Reservieren</button>{/if}
-        <button class="btn" onclick={() => app.copy(ipt.ip)}><Icon name="copy" />IP kopieren</button>
       </div>
     {:else}
       <div class="edrawer-h">

@@ -95,7 +95,7 @@
       {#if ready}
         <div class="g2">
           {#each fields as f (f.key)}<Field {f} bind:value={v[f.key]} error={error?.field === f.key ? error.message : ''} />{/each}
-          <Field f={{ key: 'tags', label: 'Schlagwörter', hint: 'Mit Komma getrennt' }} bind:value={tags} />
+          <Field f={{ key: 'tags', label: 'Tags', hint: 'Mit Komma getrennt' }} bind:value={tags} />
           <Field f={{ key: 'description', label: 'Beschreibung', type: 'textarea', full: true }} bind:value={v.description} error={error?.field === 'description' ? error.message : ''} />
         </div>
         {#if cfs.length}<fieldset><legend>Eigene Felder</legend><div class="g2">{#each cfs as f (f.key)}<Field {f} bind:value={custom[f.key]} />{/each}</div></fieldset>{/if}

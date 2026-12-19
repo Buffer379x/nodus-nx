@@ -31,11 +31,11 @@ export interface Link { id: number; source: string; integration: string; record_
 export interface Range { id: number; from: string; to: string; type: 'dhcp' | 'reserved'; label: string | null; color?: number | null }
 export interface Network { id: number; domain: string; cidr: string; vlan: number | null; name: string; description: string | null; gateway: string | null; origin: string; ranges: Range[] }
 export interface AltMac { mac: string | null; interface: string | null; state: string; source: string | null }
-export interface Member { address_id?: number; entity: Ref; ip: string; cell: string; state: string; assignment: string; scope: string; mac: string | null; medium: string; interface: string | null; seen: number | null; up: string | null; interfaces: number; deviates?: boolean; hostname?: string | null; source?: string | null; area_color?: number | null; alt_macs?: AltMac[] }
+export interface Member { address_id?: number; entity: Ref; ip: string; cell: string; state: string; assignment: string; scope: string; mac: string | null; medium: string; interface: string | null; seen: number | null; up: string | null; interfaces: number; deviates?: boolean; hostname?: string | null; tags?: number[]; source?: string | null; area_color?: number | null; alt_macs?: AltMac[] }
 export interface NetDetail { network: Network; cells: string[]; first: string; size: number | null; members: Member[]; conflicts: { ip: string; kind: string; error: boolean; entities: Ref[] }[]; overlaps: { id: number; name: string; cidr: string }[]; gateway_entity: Ref | null }
 export interface AssignedOverview {
   networks: { id: number; name: string; vlan: number | null; cidr: string; gateway: string | null; assigned: number; free: number | null; review: number; areas: { id: number; type: 'dhcp' | 'reserved'; label: string | null; from: string; to: string; color?: number | null }[] }[];
-  items: { address_id: number; ip: string; network_id: number; network_name: string; vlan: number | null; area_color?: number | null; entity: Ref; hostname: string | null; state: string; cell: string; source: string | null; deviates: boolean }[];
+  items: { address_id: number; ip: string; network_id: number; network_name: string; vlan: number | null; area_color?: number | null; entity: Ref; hostname: string | null; tags?: number[]; state: string; cell: string; source: string | null; deviates: boolean }[];
 }
 export interface Named { id: number; name: string; count: number; color?: number | null }
 export interface CustomField extends Named { type: string; options: string[] }

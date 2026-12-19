@@ -5,8 +5,8 @@
   const t = $derived(app.tree!);
   const hints = $derived.by((): [string, string][] => {
     switch (app.route.parts[0]) {
-      case 'netz': return [['j k', 'Zeile'], ['m', 'Raster'], ['Esc', 'Liste'], ['Enter', 'Details'], ['y', 'IP kopieren']];
-      default: return [['j k', 'Zeile'], ['Enter', 'Details'], ['n', 'Eintrag']];
+      case 'netz': return [['↑ ↓', 'Zeile'], ['m', 'Raster'], ['Esc', 'Liste'], ['Enter', 'Details']];
+      default: return [['↑ ↓', 'Zeile'], ['Enter', 'Details'], ['n', 'Eintrag']];
     }
   });
 </script>

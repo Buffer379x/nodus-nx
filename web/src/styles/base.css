@@ -588,17 +588,23 @@ code { background: var(--raised); padding: 0 4px; border-radius: var(--r); } inp
 .g10-lg em { font-style: normal; color: var(--mut); margin-left: auto; }
 .tbl10-panel { flex: 1 1 0; min-width: 0; }
 .tbl10-panel .net-tbl { overflow-x: auto; max-width: 100%; }
-.tbl10-panel .net-tbl td:nth-child(5), .tbl10-panel .net-tbl th:nth-child(5) { padding-right: 14px; }
-.tbl10-panel .net-tbl td:nth-child(7), .tbl10-panel .net-tbl th:nth-child(7) { overflow: visible; text-overflow: clip; white-space: nowrap; }
-@container main (max-width: 1120px) {
-  .tbl10-panel .net-tbl col:nth-child(3), .tbl10-panel .net-tbl th:nth-child(3), .tbl10-panel .net-tbl td:nth-child(3),
-  .tbl10-panel .net-tbl col:nth-child(6), .tbl10-panel .net-tbl th:nth-child(6), .tbl10-panel .net-tbl td:nth-child(6) { display: none; }
+.tbl10-panel .net-tbl td:nth-child(6), .tbl10-panel .net-tbl th:nth-child(6) { padding-right: 14px; }
+.tbl10-panel .net-tbl td:nth-child(8), .tbl10-panel .net-tbl th:nth-child(8) { overflow: visible; text-overflow: clip; white-space: nowrap; }
+@container main (max-width: 1200px) {
+  .tbl10-panel .net-tbl table { table-layout: auto; }
+  .tbl10-panel .net-tbl col:nth-child(4), .tbl10-panel .net-tbl th:nth-child(4), .tbl10-panel .net-tbl td:nth-child(4),
+  .tbl10-panel .net-tbl col:nth-child(7), .tbl10-panel .net-tbl th:nth-child(7), .tbl10-panel .net-tbl td:nth-child(7) { display: none; }
+}
+@container main (max-width: 960px) {
+  .tbl10-panel .net-tbl col:nth-child(5), .tbl10-panel .net-tbl th:nth-child(5), .tbl10-panel .net-tbl td:nth-child(5) { display: none; }
 }
 @container main (max-width: 860px) {
-  .tbl10-panel .net-tbl col:nth-child(4), .tbl10-panel .net-tbl th:nth-child(4), .tbl10-panel .net-tbl td:nth-child(4) { display: none; }
   .tbl10-panel .net-tbl table { table-layout: auto; }
   .tbl10-panel .net-tbl col { width: auto !important; }
-  .tbl10-panel .net-tbl td:nth-child(5), .tbl10-panel .net-tbl th:nth-child(5) { padding-right: 6px; white-space: normal; }
+  .tbl10-panel .net-tbl td:nth-child(6), .tbl10-panel .net-tbl th:nth-child(6) { padding-right: 6px; white-space: normal; }
+}
+@container main (max-width: 760px) {
+  .tbl10-panel .net-tbl col:nth-child(3), .tbl10-panel .net-tbl th:nth-child(3), .tbl10-panel .net-tbl td:nth-child(3) { display: none; }
 }
 .tbl10-panel .det { max-width: none; margin: 0 0 10px; padding: 8px 12px; min-height: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--chrome); }
 .tbl10-panel .rng-h td { background: var(--chrome); border-left: 3px solid var(--c, var(--line2)); font-weight: 700; white-space: normal; }
@@ -607,6 +613,8 @@ tr.ip-row td:first-child { border-left: 3px solid var(--c, transparent); }
 
 .tag-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 99px; font-size: var(--fs-s); border: 1px solid var(--c-bd, var(--line)); background: var(--c-bg, var(--raised)); color: var(--c, var(--tx2)); white-space: nowrap; }
 .tag-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--mut)); }
+.tag-cell { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; max-width: 100%; }
+td.tag-td { padding-right: 8px; }
 .color-dots { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; }
 .cdot { width: 20px; height: 20px; border-radius: 50%; background: var(--c); border: 2px solid transparent; padding: 0; }
 .cdot:hover { outline: 1px solid var(--tx); }
@@ -632,7 +640,7 @@ td.acts-td { overflow: visible; text-overflow: clip; white-space: nowrap; paddin
 @container main (max-width: 640px) {
   .tbl10-panel .net-tbl table { table-layout: auto; }
   .tbl10-panel .net-tbl col { width: auto !important; }
-  .tbl10-panel .net-tbl td:nth-child(5), .tbl10-panel .net-tbl th:nth-child(5) { padding-right: 6px; white-space: normal; }
+  .tbl10-panel .net-tbl td:nth-child(6), .tbl10-panel .net-tbl th:nth-child(6) { padding-right: 6px; white-space: normal; }
   .area-or { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .area-or .oc { flex-wrap: wrap; justify-content: space-between; }
 }

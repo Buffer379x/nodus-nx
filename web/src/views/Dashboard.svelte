@@ -11,16 +11,19 @@
   const r = resource<AssignedOverview>(() => '/networks/assigned');
   let query = $state('');
 
+  const tagMap = $derived(new Map((app.meta?.tags ?? []).map((t) => [t.id, t])));
+
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
     const list = r.data?.items ?? [];
     if (!q) return list;
-    return list.filter((it) =>
-      [it.ip, it.network_name, it.vlan ? `vlan ${it.vlan}` : '', it.entity.name, it.hostname ?? '']
+    return list.filter((it) => {
+      const names = (it.tags ?? []).map((id) => tagMap.get(id)?.name ?? '').join(' ');
+      return [it.ip, it.network_name, it.vlan ? `vlan ${it.vlan}` : '', it.entity.name, it.hostname ?? '', names]
         .join(' ')
         .toLowerCase()
-        .includes(q),
-    );
+        .includes(q);
+    });
   });
 
   const barWeight = (from: string, to: string) =>
@@ -107,7 +110,8 @@
                 <col style:width="17ch" />
                 <col class="w-m" style:width="17ch" />
                 <col />
-                <col class="w-m" style:width="16ch" />
+                <col class="w-m" style:width="24ch" />
+                <col class="w-m" style:width="15ch" />
                 <col style:width="14ch" />
               </colgroup>
               <thead>
@@ -115,6 +119,7 @@
                   <th>IP</th>
                   <th class="w-m">VLAN</th>
                   <th>Gerät</th>
+                  <th class="w-m">Tags</th>
                   <th class="w-m">Hostname</th>
                   <th class="n">Status</th>
                 </tr>
@@ -122,11 +127,13 @@
               <tbody>
                 {#each filtered as it (it.address_id)}
                   {@const st = statusLabel(it)}
+                  {@const tags = (it.tags ?? []).map((id) => tagMap.get(id)).filter((x) => !!x)}
                   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                   <tr class="ip-row" data-row="all-{it.address_id}" data-ip={it.ip} data-c={it.area_color != null ? String(it.area_color) : undefined} use:row onclick={() => show(it)} onkeydown={(e) => key(e, it)}>
                     <td><Ip ip={it.ip} /></td>
                     <td class="w-m"><a class="net-pill" href="#/netz/{it.network_id}" onclick={(e) => e.stopPropagation()}>{it.vlan ? `${it.vlan} · ` : ''}{it.network_name}</a></td>
                     <td><a href="#/geraet/{it.entity.id}" tabindex="-1" onclick={(e) => e.preventDefault()}>{it.entity.name}</a></td>
+                    <td class="w-m tag-td">{#if tags.length}<span class="tag-cell">{#each tags as t (t.id)}<span class="tag-chip" data-c={t.color != null ? String(t.color) : undefined}><i></i>{t.name}</span>{/each}</span>{:else}<span class="mut">–</span>{/if}</td>
                     <td class="w-m mut mono">{it.hostname ?? '–'}</td>
                     <td class="n {st[0]}">{st[1]}</td>
                   </tr>

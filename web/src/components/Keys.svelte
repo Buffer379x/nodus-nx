@@ -4,9 +4,9 @@
   import Layer from './Layer.svelte';
   const G: Record<string, [string, string][]> = {
     Überall: [['Strg K', 'Suchen oder Befehl'], ['n', 'neuer Eintrag'], ['g|d', 'Dashboard'], ['g|p', 'Prüfen'], ['g|v', 'Verlauf'], ['g|e', 'Einstellungen'], ['e', 'Navigation ansteuern'], ['b', 'Navigation ein/aus'], ['i', 'Details ein/aus'], ['t', 'hell / dunkel']],
-    Zeilen: [['j|k|↑|↓', 'Zeile wählen'], ['Pos1|Ende', 'erste, letzte Zeile'], ['Enter', 'Details öffnen'], ['y', 'IP kopieren']],
+    Zeilen: [['↑|↓', 'Zeile wählen'], ['Pos1|Ende', 'erste, letzte Zeile'], ['Enter', 'Details öffnen'], ['y', 'IP kopieren']],
     Navigation: [['↑|↓', 'Eintrag wählen'], ['←|→', 'zu- und aufklappen'], ['Enter', 'öffnen'], ['Esc', 'zurück zum Inhalt']],
-    VLAN: [['m', 'Adressraster / zurück'], ['Pfeile', 'Adresse wählen'], ['Esc', 'zurück zur Liste'], ['Enter', 'Details öffnen'], ['y', 'IP kopieren']],
+    VLAN: [['m', 'Adressraster ein/aus'], ['↑|↓|←|→', 'Adresse wählen'], ['Esc', 'zurück zur Liste'], ['Enter', 'Details öffnen']],
   };
 </script>
 

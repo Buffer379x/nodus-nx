@@ -5,7 +5,7 @@ export const KIND_ICON: Record<string, string> = {
 };
 export const FIELD: Record<string, string> = {
   name: 'Name', kind: 'Art', hostname: 'Hostname', category: 'Kategorie', host: 'Läuft auf', vendor: 'Hersteller', model: 'Modell', os: 'System', location: 'Standort', description: 'Beschreibung', url: 'Weboberfläche', image: 'Image', netmode: 'Netzmodus', ports: 'Ports',
-  tags: 'Schlagwörter', interface: 'Schnittstelle', cidr: 'Präfix', vlan: 'VLAN', gateway: 'Gateway', dhcp: 'DHCP-Bereich', reserved: 'Reservierung', ip: 'Adresse', mac: 'MAC', status: 'Status', split: 'Trennung',
+  tags: 'Tags', interface: 'Schnittstelle', cidr: 'Präfix', vlan: 'VLAN', gateway: 'Gateway', dhcp: 'DHCP-Bereich', reserved: 'Reservierung', ip: 'Adresse', mac: 'MAC', status: 'Status', split: 'Trennung',
 };
 export const EXTRA: Record<string, string> = { slot: 'Platz', slot_status: 'Zustand', size: 'Größe', fs: 'Dateisystem', serial: 'Seriennummer', firmware: 'Firmware', interface: 'Anschluss', device: 'Gerätename', media: 'Bauart', smart: 'SMART', project: 'Projekt', comment: 'Bemerkung' };
 /** Bereiche eines Hosts. */

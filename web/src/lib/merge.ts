@@ -11,7 +11,7 @@ export async function mergeForm(e: Entity) {
   if (!list) return;
   const others = list.rows.filter((x) => x.id !== e.id), label = (x: Ref) => (x.ip ? `${x.name} (${x.ip})` : x.name);
   app.form = {
-    title: `${e.name} zusammenführen`, text: `Der gewählte Eintrag geht in „${e.name}“ auf, mit seinen Schnittstellen, Schlagwörtern und Datensätzen. Das lässt sich rückgängig machen.`,
+    title: `${e.name} zusammenführen`, text: `Der gewählte Eintrag geht in „${e.name}“ auf, mit seinen Schnittstellen, Tags und Datensätzen. Das lässt sich rückgängig machen.`,
     fields: [{ key: 'from', label: 'Gehört zu demselben Gerät', required: true, list: others.map(label), hint: 'Namen oder Adresse eingeben und auswählen' }], ok: 'Weiter',
     submit: async (v) => {
       const from = others.find((x) => label(x) === v.from) ?? others.find((x) => x.name === v.from);

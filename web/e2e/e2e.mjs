@@ -1,4 +1,4 @@
-// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.4). Aufruf: node e2e.mjs <url> [ordner für Bilder]
+// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.5). Aufruf: node e2e.mjs <url> [ordner für Bilder]
 // MOCK_HOST: private Adresse, unter der die Instanz diesen Rechner erreicht, etwa das Gateway des Docker-Netzes.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { KEY, mock, state as world } from './mock.mjs';
@@ -30,7 +30,7 @@ await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
 await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
-await t('Version in der Statusleiste', async () => /v1\.1\.4/.test(await p.textContent('.status .ver')));
+await t('Version in der Statusleiste', async () => /v1\.1\.5/.test(await p.textContent('.status .ver')));
 await t('Leeres Dashboard ohne +Netz', async () => {
   await go('dashboard');
   const txt = await main();
@@ -92,11 +92,11 @@ await t('Eintrag an Adresse über Slide-In-Drawer', async () => {
   await drawerOpen();
   return /Bohrwerk/.test(await drawer().textContent()) && /10\.77\.50\.7/.test(await drawer().textContent()) && (await p.textContent('h1')) === '50 Werkstatt';
 });
-await t('Drawer bearbeiten mit Schlagwort und Kategorie', async () => {
+await t('Drawer bearbeiten mit Tag und Kategorie', async () => {
   await drawer().getByRole('button', { name: 'Bearbeiten' }).click();
   await field('Name').fill('Bohrwerk Nord');
   await field('Standort').fill('Werkstatt');
-  await field('Schlagwörter').fill('laut, alt');
+  await field('Tags').fill('laut, alt');
   await field('Kategorie').fill('Maschinen');
   await dlg('Speichern').click();
   await gone();
@@ -128,6 +128,8 @@ await t('Dashboard mit VLAN-Karten, Suche und Bereichsstreifen', async () => {
   await p.locator('tr.ip-row[data-c="2"]').first().waitFor();
   const cards = await p.locator('.nm-card').count();
   const stripes = await p.locator('tr.ip-row[data-c]').count();
+  const hasTagsCol = await p.locator('thead th', { hasText: 'Tags' }).count();
+  const hasLautTag = await p.locator('tbody .tag-chip', { hasText: 'laut' }).count();
   await p.fill('#allNetSearch', '10.77.33.20');
   await wait(100);
   const hits = await p.locator('tbody tr.ip-row').count();
@@ -139,7 +141,7 @@ await t('Dashboard mit VLAN-Karten, Suche und Bereichsstreifen', async () => {
   await drawerClosed();
   await p.fill('#allNetSearch', '');
   await p.focus('#main');
-  return cards >= 1 && hits >= 1 && /10\.77\.33\.20/.test(dTxt) && stripes >= 1;
+  return cards >= 1 && hits >= 1 && /10\.77\.33\.20/.test(dTxt) && stripes >= 1 && hasTagsCol === 1 && hasLautTag >= 1;
 });
 await t('Palette findet Objekt und öffnet Drawer', async () => {
   await p.keyboard.press('Control+k');
@@ -169,13 +171,34 @@ await t('Raster und Tabelle auf gleicher Höhe', async () => {
   });
   return Math.abs(tops[0] - tops[1]) <= 1;
 });
-await t('Raster mit Tasten (j/k, Enter, m) und Schließen im Drawer', async () => {
+await t('VLAN-Zeile öffnet keine Details, nur Icon/Enter; ohne Kopieren-Button und mit Tags-Spalte', async () => {
+  await p.locator('.tbl10-panel tr.ip-row td:nth-child(2)').first().click();
+  await wait(200);
+  if ((await p.locator('.edrawer-slot.open').count()) !== 0) throw new Error('Zeilenklick hat Details geöffnet');
+  const hasTagsCol = await p.locator('.tbl10-panel thead th', { hasText: 'Tags' }).count();
+  const copyBtns = await p.locator('.map10-top .tool[aria-label*="kopieren"], .tbl10-panel .tool[aria-label*="kopieren"]').count();
+  const plusPills = await p.locator('.tbl10-panel tr.ip-row td .kind-pill').count();
+  await p.locator('.tbl10-panel tr.ip-row .acts-td button').first().click();
+  await drawerOpen();
+  const drawerCopy = await drawer().locator('button', { hasText: 'IP kopieren' }).count();
+  await drawer().getByRole('button', { name: 'Details schließen' }).click();
+  await drawerClosed();
+  return hasTagsCol === 1 && copyBtns === 0 && plusPills === 0 && drawerCopy === 0;
+});
+await t('Raster mit Tasten (Pfeile, Enter, m, Esc) ohne j/k', async () => {
   await p.focus('#main');
-  await p.keyboard.press('j');
+  await p.keyboard.press('ArrowDown');
   await wait(80);
-  const rowIp = await p.evaluate(() => document.activeElement?.dataset?.ip ?? '');
-  if (!rowIp) throw new Error('j hat keine Zeile gewählt');
-  await p.keyboard.press('k');
+  const firstRow = await p.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+  if (!firstRow) throw new Error('ArrowDown hat keine Zeile gewählt');
+  await p.keyboard.press('j');
+  await wait(60);
+  if ((await p.evaluate(() => document.activeElement?.textContent?.trim() ?? '')) !== firstRow) throw new Error('j sollte nicht mehr navigieren');
+  await p.keyboard.press('ArrowDown');
+  await wait(80);
+  const secondRow = await p.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+  if (!secondRow || secondRow === firstRow) throw new Error('zweites ArrowDown hat Zeile nicht gewechselt');
+  await p.keyboard.press('ArrowUp');
   await wait(80);
   await p.keyboard.press('m');
   await wait(80);
@@ -205,13 +228,22 @@ await t('Raster mit Tasten (j/k, Enter, m) und Schließen im Drawer', async () =
   await wait(80);
   if (await p.evaluate(() => !!document.activeElement?.closest('#hex'))) throw new Error('Esc hängt im Raster fest');
   if ((await p.locator('.ws10.map-hidden').count()) !== 0) throw new Error('Esc sollte Raster offen lassen');
-  // m im Adressraster schließt es wieder und gibt den Fokus zurück; erneutes m öffnet es wieder.
+  // m im Adressraster schließt es wieder und Pfeiltasten navigieren danach wieder durch die Liste!
   await p.keyboard.press('m');
+  await wait(80);
+  await p.keyboard.press('ArrowDown');
   await wait(80);
   await p.keyboard.press('m');
   await wait(200);
   if ((await p.locator('.ws10.map-hidden').count()) !== 1) throw new Error('m im Raster hat nicht geschlossen');
   if (await p.evaluate(() => !!document.activeElement?.closest('#hex'))) throw new Error('m hängt im Raster fest');
+  await p.keyboard.press('ArrowDown');
+  await wait(80);
+  const afterClose1 = await p.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+  await p.keyboard.press('ArrowDown');
+  await wait(80);
+  const afterClose2 = await p.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+  if (!afterClose1 || !afterClose2 || afterClose1 === afterClose2) throw new Error(`Pfeiltasten nach Schließen per m kaputt: ${afterClose1} -> ${afterClose2}`);
   await p.keyboard.press('m');
   await wait(200);
   if ((await p.locator('.ws10.map-hidden').count()) !== 0) throw new Error('m hat Raster nicht wieder geöffnet');
@@ -255,7 +287,6 @@ await t('Reservieren mit visueller Farbauswahl im Popup', async () => {
 });
 await t('Legende blendet aus', async () => { await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); const n = await p.locator('.bx10.dhcp.off').count(); await p.locator('.g10-lg button', { hasText: 'DHCP' }).click(); return n > 80; });
 await t('Raster ein- und ausblenden', async () => { await p.getByRole('button', { name: 'Adressraster ausblenden' }).click(); await wait(200); const off = await p.locator('.ws10.map-hidden').count(); await p.getByRole('button', { name: 'Adressraster einblenden' }).click(); await wait(200); return off === 1 && (await p.locator('.ws10.map-hidden').count()) === 0; });
-await t('IP kopieren in Netzansicht', async () => { await p.locator('.map10-top .tool').click(); await wait(100); return /kopiert|gesperrt/.test(await p.textContent('.status .msg')); });
 await t('Konflikt prüfen', async () => { await p.focus('#main'); await p.keyboard.press('g'); await p.keyboard.press('p'); await wait(400); const x = await main(); return /10\.77\.33\.20/.test(x) && /Fernseher/.test(x) && /Drucker/.test(x); });
 await t('Alles exportieren', async () => { await go('einstellungen/export'); for (const f of ['XLSX', 'CSV', 'JSON']) { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Gesamte Dokumentation als ' + f }).click()]); if (readFileSync(await d.path()).length < 2000) throw new Error(f); } });
 await t('Suchfeld oben rechts', async () => { const x = await p.evaluate(() => { const r = document.querySelector('.path .find').getBoundingClientRect(); return [innerWidth - r.right, r.top, document.querySelectorAll('.exp .find').length]; }); await p.locator('.path .find').click(); await p.locator('.pal input').waitFor(); await p.keyboard.press('Escape'); await wait(100); return x[0] < 40 && x[1] < 40 && x[2] === 0; });

@@ -42,7 +42,7 @@
       return;
     }
     if (modal || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
-    const tree = !!document.activeElement?.closest('#tree'), grid = !!document.activeElement?.closest('#hex');
+    const tree = !!document.activeElement?.closest('#tree'), grid = app.mapOpen && !!document.activeElement?.closest('#hex');
     if (chord === 'g') {
       chord = '';
       const to = { d: 'dashboard', p: 'pruefen', v: 'verlauf', e: 'einstellungen' }[e.key];
@@ -58,7 +58,7 @@
       e: () => { app.setNav(true); tick().then(() => document.querySelector<HTMLElement>('#tree .tn[tabindex="0"]')?.focus()); },
     };
     if (!tree && !grid) Object.assign(act, {
-      j: () => rows.move(1), ArrowDown: () => rows.move(1), k: () => rows.move(-1), ArrowUp: () => rows.move(-1), Home: () => rows.move('first'), End: () => rows.move('last'),
+      ArrowDown: () => rows.move(1), ArrowUp: () => rows.move(-1), Home: () => rows.move('first'), End: () => rows.move('last'),
       y: () => { const ip = rows.ip(); if (ip) app.copy(ip); else app.say('Die gewählte Zeile hat keine Adresse', 'warn'); },
     });
     if (!tree && !grid && e.key === 'Enter' && (document.activeElement === document.body || document.activeElement?.matches('#main, [data-row]'))) act.Enter = () => rows.open();

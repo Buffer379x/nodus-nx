@@ -72,7 +72,7 @@ pub const COLUMNS: [(&str, &str); 20] = [
     ("ports", "Ports"),
     ("netmode", "Netzmodus"),
     ("seen", "Zuletzt gesehen"),
-    ("tags", "Schlagwörter"),
+    ("tags", "Tags"),
     ("description", "Beschreibung"),
 ];
 

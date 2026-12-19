@@ -11,7 +11,7 @@ pub const KEYS: [(&str, &str, bool); 14] = [
     ("host", "Läuft auf", false),
     ("netz", "Netz", false),
     ("kategorie", "Kategorie", false),
-    ("tag", "Schlagwort", false),
+    ("tag", "Tag", false),
     ("hersteller", "Hersteller", false),
     ("standort", "Standort", false),
     ("uplink", "Verbunden mit", false),

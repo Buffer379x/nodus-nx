@@ -148,6 +148,7 @@ pub async fn assigned(State(app): State<Shared>) -> ApiResult<Json<Value>> {
                 "vlan": n.vlan,
                 "area_color": area_color(n, a.ip),
                 "entity": entity_ref(&inv, e),
+                "tags": e.tags,
                 "hostname": e.hostname,
                 "state": a.state,
                 "cell": c,
@@ -175,7 +176,7 @@ pub async fn detail(State(app): State<Shared>, Path(id): Path<Id>) -> ApiResult<
                 "address_id": a.id,
                 "entity": entity_ref(&inv, e), "ip": a.ip, "cell": cell(a.ip), "state": a.state, "assignment": a.assignment, "scope": a.scope,
                 "mac": i.mac, "medium": i.medium, "interface": i.name, "seen": a.last_seen, "deviates": deviates,
-                "hostname": e.hostname, "source": a.source, "area_color": area_color(n, a.ip),
+                "hostname": e.hostname, "tags": e.tags, "source": a.source, "area_color": area_color(n, a.ip),
                 "up": super::entities::uplink(&inv, e), "interfaces": e.interfaces.len(),
                 "alt_macs": alt_macs,
             })

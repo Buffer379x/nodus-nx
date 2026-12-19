@@ -150,6 +150,8 @@
     });
   }
 
+  const tagMap = $derived(new Map((app.meta?.tags ?? []).map((t) => [t.id, t])));
+
   const rowsByEntity = $derived.by(() => {
     const c = new Map<number, number>();
     for (const m of d?.members ?? []) c.set(m.entity.id, (c.get(m.entity.id) ?? 0) + 1);
@@ -159,8 +161,12 @@
   function focusTable(addr = ip) {
     tick().then(() => {
       const el = document.querySelector<HTMLElement>(`.tbl10-panel [data-ip="${CSS.escape(addr)}"]`);
-      if (el) rows.select(el);
-      else document.getElementById('main')?.focus({ preventScroll: true });
+      if (el) {
+        rows.select(el);
+      } else {
+        pickedRow = null;
+        document.getElementById('main')?.focus({ preventScroll: true });
+      }
     });
   }
 
@@ -252,7 +258,6 @@
               <div class="map10-top">
                 <h2>Adressraster</h2>
                 <span class="mut">10/Zeile</span>
-                <button class="tool" aria-label="Ausgewählte IP {ip} kopieren" title="{ip} kopieren" onclick={() => app.copy(ip)}><Icon name="copy" /></button>
               </div>
               {#if n.ranges.length}
                 <div class="area-pills">
@@ -305,30 +310,32 @@
             <div class="net-tbl">
             <table>
               <colgroup>
-                <col style:width={map ? '16ch' : '19ch'} />
+                <col style:width={map ? '15.5ch' : '19ch'} />
                 <col />
-                <col class="w-m" style:width="10ch" />
-                <col class="w-m" style:width="19.5ch" />
-                <col style:width={map ? '25ch' : '23ch'} />
-                <col class="w-m" style:width="7ch" />
-                <col style:width="4.5rem" />
+                <col class="w-m" style:width="14ch" />
+                <col class="w-m" style:width="9.5ch" />
+                <col class="w-m" style:width="18.5ch" />
+                <col style:width={map ? '22ch' : '22ch'} />
+                <col class="w-m" style:width="6.5ch" />
+                <col style:width="2.5rem" />
               </colgroup>
               <thead>
                 <tr>
                   <th>{map ? 'IP' : 'Adresse'}</th>
                   <th>Objekt</th>
+                  <th class="w-m">Tags</th>
                   <th class="w-m">Hostname</th>
                   <th class="w-m">MAC</th>
                   <th>Status</th>
                   <th class="w-m">Quelle</th>
-                  <th><span class="sr">Aktionen</span></th>
+                  <th><span class="sr">Details</span></th>
                 </tr>
               </thead>
               <tbody>
                 {#each lines as l (l.key)}
                   {#if l.r}
                     <tr class="rng rng-h" data-c={l.r.color != null ? String(l.r.color) : undefined}>
-                      <td colspan="7">
+                      <td colspan="8">
                         <span class="tag-chip" data-c={l.r.color != null ? String(l.r.color) : undefined}><i></i>{l.r.label || (l.r.type === 'dhcp' ? 'DHCP-Bereich' : 'Adressbereich')}</span>
                         &ensp;<span class="mono mut">{short(l.r.from)}{l.r.to !== l.r.from ? ' – ' + short(l.r.to) : ''}</span>
                         {#if l.r.type === 'dhcp'}<span class="kind-pill">DHCP</span>{/if}
@@ -340,7 +347,7 @@
                     {@const isSel = pickedRow ? pickedRow === l.key : addr === ip && membersByIp.get(addr)?.[0] === m}
                     <tr class="ip-row" class:sel={isSel} class:hot={addr === hot} data-c={m?.area_color != null ? String(m.area_color) : undefined}
                       data-row="a-{addr}" data-ip={addr} use:row
-                      onclick={(e) => { if (!(e.target as Element).closest('button')) pick(addr, false, l, true); }}
+                      onclick={(e) => { if (!(e.target as Element).closest('button')) pick(addr, false, l, false); }}
                       onkeydown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.stopPropagation(); pick(addr, false, l, true); } }}
                       onfocus={() => pick(addr, false, l)} onmouseenter={() => (hot = addr)} onmouseleave={() => (hot = null)}>
                       {#if !m}
@@ -348,16 +355,18 @@
                         <td>Gateway</td>
                         <td class="w-m mut">–</td>
                         <td class="w-m mut">–</td>
+                        <td class="w-m mut">–</td>
                         <td class="mut">Gateway</td>
                         <td class="w-m"></td>
                       {:else}
                         {@const c = memberClass(m)}
                         {@const showIface = (rowsByEntity.get(m.entity.id) ?? 0) > 1}
-                        {@const extraMacs = m.alt_macs?.filter((x) => x.mac && x.mac !== m.mac) ?? []}
+                        {@const tags = (m.tags ?? []).map((id) => tagMap.get(id)).filter((x) => !!x)}
                         <td><Ip ip={m.ip} /></td>
                         <td title={m.entity.name}>{#if c === 'conflict'}<span class="m-st dan" title="Konflikt">!</span>{:else if c === 'sugg'}<span class="m-st warn" title="abweichend">?</span>{/if}{m.entity.name}{#if showIface}<span class="mut">{' ' + (m.interface ?? MEDIUM[m.medium])}</span>{/if}</td>
+                        <td class="w-m tag-td">{#if tags.length}<span class="tag-cell">{#each tags as t (t.id)}<span class="tag-chip" data-c={t.color != null ? String(t.color) : undefined}><i></i>{t.name}</span>{/each}</span>{:else}<span class="mut">–</span>{/if}</td>
                         <td class="w-m mono mut">{m.hostname ?? '–'}</td>
-                        <td class="w-m mono mut" title={extraMacs.length ? `Weitere MAC auf derselben IP: ${extraMacs.map((x) => `${x.mac}${x.interface ? ' (' + x.interface + ')' : ''}`).join(', ')}` : undefined}>{m.mac ?? '–'}{#if extraMacs.length}<span class="kind-pill">+{extraMacs.length}</span>{/if}</td>
+                        <td class="w-m mono mut">{m.mac ?? '–'}</td>
                         <td class={c === 'conflict' ? 'dan' : c === 'sugg' ? 'warn' : 'mut'} title={m.entity.status_name}>
                           <Status status={m.entity.status} name={m.entity.status_name} archived={m.entity.archived} />
                           {#if m.scope !== 'lan'} <span class="mut">{SCOPE[m.scope]}</span>{:else if c === 'conflict' || c === 'sugg'} <span>{stateLbl(c)}</span>{/if}
@@ -367,7 +376,6 @@
                       <td class="acts-td">
                         <span class="row-acts">
                           <button class="tool" aria-label="Details zu {addr} öffnen" title="Details öffnen" onclick={() => pick(addr, false, l, true)}><Icon name="info-circle" /></button>
-                          <button class="tool" aria-label="IP {addr} kopieren" title="IP kopieren" onclick={() => app.copy(addr)}><Icon name="copy" /></button>
                         </span>
                       </td>
                     </tr>
@@ -393,9 +401,9 @@
     .m-st { display: inline; }
     .ws10 { padding-left: 8px; padding-right: 8px; }
     .tbl10-panel .net-tbl table { table-layout: auto; width: 100%; }
-    .tbl10-panel .net-tbl col:nth-child(5),
-    .tbl10-panel .net-tbl th:nth-child(5),
-    .tbl10-panel .net-tbl td:nth-child(5) { display: none; }
+    .tbl10-panel .net-tbl col:nth-child(6),
+    .tbl10-panel .net-tbl th:nth-child(6),
+    .tbl10-panel .net-tbl td:nth-child(6) { display: none; }
     .tbl10-panel .net-tbl col { width: auto !important; }
     th:first-child { width: 1%; white-space: nowrap; padding-left: 6px; padding-right: 8px; }
     th:last-child { width: 1%; white-space: nowrap; padding-right: 4px; }
