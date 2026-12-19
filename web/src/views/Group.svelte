@@ -2,7 +2,6 @@
   import { untrack } from 'svelte';
   import { app, resource } from '../lib/app.svelte';
   import { get, post } from '../lib/api';
-  import { filterLink, quote } from '../lib/filter';
   import { EXTRA, extra, GROUP, plural } from '../lib/format';
   import { addFields, ageText, bad, missing, room, total, years } from '../lib/disks';
   import { row } from '../lib/rows.svelte';
@@ -92,26 +91,27 @@
 </script>
 
 {#snippet acts()}
-  {#if r.data}<a class="btn hide-s" href="{r.data.host ? filterLink('host', r.data.host.name) : '#/inventar?q='}{kind === 'weitere' ? '' : encodeURIComponent(`${r.data.host ? ' ' : ''}art:${quote(app.meta!.kinds.find((k) => k.id === kind)?.name ?? kind)}`)}" title="Im Inventar öffnen"><Icon name="table" /><span class="w-m">Im Inventar</span></a>{/if}
   {#if kind === 'disk' && unraids.length}<button class="btn" disabled={reading} onclick={askReadDisks} title="Disks einmalig von Unraid abfragen" aria-label="Disks abfragen"><Icon name="database" /><span class="w-m">Disks abfragen</span></button>{/if}
   <button class="btn" class:pri={kind === 'disk'} onclick={() => (app.entityForm = { preset: { host: host ?? undefined, kind: preset } })} title="{g.one} manuell anlegen" aria-label="{g.one} anlegen"><Icon name="plus" /><span class="w-m">{g.one}</span></button>
 {/snippet}
 
 {#if !g || r.error?.status === 404}<Missing what="Diesen Host gibt es nicht mehr." />
 {:else if r.data}
-<Page title={host === null ? 'Datenträger' : g.many} icon={g.icon} crumbs={r.data.host ? [['Hosts'], [r.data.host.name, 'geraet/' + host]] : [['Module']]} {acts} trail={r.data.host ? { entity: r.data.host.id, children: true, title: r.data.host.name } : null}>
-  <div class="kv1"><span><b>{plural(r.data.items.length, g.one, g.many)}</b>{#if r.data.host}{' auf '}<a class="lnk" href="#/geraet/{host}">{r.data.host.name}</a>{/if}</span>{#if kind === 'disk'}{#if total(r.data.items)}<span><i>zusammen</i>{total(r.data.items)}</span>{/if}{@const old = r.data.items.map(years).filter((y) => y !== null)}{#if old.length}<span><i>älteste</i>{ageText(Math.max(...old))}</span>{/if}{#if r.data.items.length > old.length}<span><i>ohne Datum</i>{r.data.items.length - old.length}</span>{/if}{#if r.data.items.some(bad)}<span class="dan">{plural(r.data.items.filter(bad).length, 'auffällige Disk', 'auffällige Disks')}</span>{/if}{#if host === null && missing().length}<span><button class="lnk" onclick={addFields}>Felder {missing().map((x) => x[1]).join(', ')} anlegen</button></span>{/if}{/if}{#if kind !== 'disk'}{#each states as [s, n]}<span><i>{s}</i>{n}</span>{/each}{/if}<span class="kv-r"><input class="inp" type="search" placeholder="In der Liste suchen" aria-label="In der Liste suchen" bind:value={q} /></span></div>
+<Page title={host === null ? 'Datenträger' : g.many} icon={g.icon} crumbs={r.data.host ? [['Hosts'], [r.data.host.name]] : [['Module']]} {acts} trail={r.data.host ? { entity: r.data.host.id, children: true, title: r.data.host.name } : null}>
+  <div class="kv1"><span><b>{plural(r.data.items.length, g.one, g.many)}</b>{#if r.data.host}{' auf '}<button class="lnk" onclick={() => app.openEntity(host!)}>{r.data.host.name}</button>{/if}</span>{#if kind === 'disk'}{#if total(r.data.items)}<span><i>zusammen</i>{total(r.data.items)}</span>{/if}{@const old = r.data.items.map(years).filter((y) => y !== null)}{#if old.length}<span><i>älteste</i>{ageText(Math.max(...old))}</span>{/if}{#if r.data.items.length > old.length}<span><i>ohne Datum</i>{r.data.items.length - old.length}</span>{/if}{#if r.data.items.some(bad)}<span class="dan">{plural(r.data.items.filter(bad).length, 'auffällige Disk', 'auffällige Disks')}</span>{/if}{#if host === null && missing().length}<span><button class="lnk" onclick={addFields}>Felder {missing().map((x) => x[1]).join(', ')} anlegen</button></span>{/if}{/if}{#if kind !== 'disk'}{#each states as [s, n]}<span><i>{s}</i>{n}</span>{/each}{/if}<span class="kv-r"><input class="inp" type="search" placeholder="In der Liste suchen" aria-label="In der Liste suchen" bind:value={q} /></span></div>
   <div class="scroll wide-x">
     {#if items.length}
       <table class="grp-t" aria-label={r.data.host ? `${g.many} auf ${r.data.host.name}` : 'Datenträger'}><colgroup>{#each cols as c (c.id)}<col style:width={c.w} />{/each}{#if kind === 'disk'}<col style:width="50px" />{/if}</colgroup>
         <thead><tr>{#each cols as c (c.id)}<th aria-sort={sort === c.id ? (desc ? 'descending' : 'ascending') : 'none'}><button onclick={() => by(c.id)}>{c.t}{#if sort === c.id}<Icon name={desc ? 'chevron-down' : 'chevron-up'} />{/if}</button></th>{/each}{#if kind === 'disk'}<th class="n"><span class="sr">Bearbeiten</span></th>{/if}</tr></thead>
-        <tbody>{#each items as x (x.row.id)}<tr data-row="g-{x.row.id}" data-href="geraet/{x.row.id}" data-ip={x.row.ip} use:row>
+        <tbody>{#each items as x (x.row.id)}<tr data-row="g-{x.row.id}" data-ip={x.row.ip} use:row
+          onclick={(e) => { if (!(e.target as Element).closest('a,button')) app.openEntity(x.row.id); }}
+          onkeydown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.stopPropagation(); app.openEntity(x.row.id); } }}>
           {#each cols as c (c.id)}{@const v = c.get(x) ?? ''}<td class:tx2={!['name', 'ip', 'status'].includes(c.id)} title={v}>
-            {#if c.id === 'name'}<a href="#/geraet/{x.row.id}" tabindex="-1">{x.row.name}</a>{#if x.row.url}<a class="ext" href={x.row.url} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-label="Weboberfläche von {x.row.name}"><Icon name="external-link" /></a>{/if}
+            {#if c.id === 'name'}<button class="lnk" onclick={() => app.openEntity(x.row.id)}>{x.row.name}</button>{#if x.row.url}<a class="ext" href={x.row.url} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-label="Weboberfläche von {x.row.name}"><Icon name="external-link" /></a>{/if}
             {:else if c.id === 'ip'}<Ip ip={x.row.ip} />
             {:else if c.id === 'status'}<Status status={x.row.status} name={x.row.status_name} archived={x.row.archived} />
             {:else if c.id === 'source'}<Sources sources={x.row.sources} />
-            {:else if c.id === 'host' && x.row.host}<a class="lnk" href="#/geraet/{x.row.host}" tabindex="-1">{v}</a>
+            {:else if c.id === 'host' && x.row.host}<button class="lnk" onclick={() => app.openEntity(x.row.host!)}>{v}</button>
             {:else if c.id === 'age'}{@const y = years(x)}{#if y !== null}<span class="age"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="r" width="100" height="6" /><rect class="v" width={Math.min(100, y * 10)} height="6" /></svg>{v}</span>{/if}
             {:else if c.id[0] === 'f' && app.meta!.fields.find((f) => 'f' + f.id === c.id)?.type === 'date'}{date(v)}
             {:else}{v}{/if}</td>{/each}{#if kind === 'disk'}<td class="n acts-td"><button class="tool" onclick={(e) => { e.stopPropagation(); app.entityForm = { id: x.row.id }; }} aria-label="Disk {x.row.name} bearbeiten" title="Bearbeiten"><Icon name="pencil" /></button></td>{/if}

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { app } from '../../lib/app.svelte';
   import { del, post, put } from '../../lib/api';
-  import { filterLink } from '../../lib/filter';
   import { PALETTE, plural } from '../../lib/format';
   import { networkForm, rangeForm } from '../../lib/forms';
   import type { Named, Network, Range } from '../../lib/types';
@@ -148,7 +147,7 @@
       {#each m.tags as t (t.id)}
         <div class="tag-card">
           <div class="tag-card-h">
-            <a class="tag-chip" data-c={t.color != null ? String(t.color) : undefined} href={filterLink('tag', t.name)}><i></i>{t.name}</a>
+            <span class="tag-chip" data-c={t.color != null ? String(t.color) : undefined}><i></i>{t.name}</span>
             <div class="row-acts">
               <span class="mut">{t.count}×</span>
               <button class="tool" onclick={() => tagForm(t)} aria-label="Tag {t.name} bearbeiten" title="Bearbeiten"><Icon name="pencil" /></button>

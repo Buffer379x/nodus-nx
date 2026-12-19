@@ -1,10 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import { app, resource } from '../lib/app.svelte';
-  import { del } from '../lib/api';
-  import { ASSIGN, CELL, FINDING, ip4, isV4, MEDIUM, num4, SCOPE, when } from '../lib/format';
-  import { networkForm, rangeForm } from '../lib/forms';
+  import { app, resource, type DetailTarget } from '../lib/app.svelte';
+  import { CELL, FINDING, ip4, isV4, MEDIUM, num4, SCOPE } from '../lib/format';
   import { row } from '../lib/rows.svelte';
   import type { Member, NetDetail, Range } from '../lib/types';
   import Glyph from '../components/Glyph.svelte';
@@ -21,9 +19,10 @@
   let picked = $state<string | null>(null), pickedRow = $state<string | null>(null), hot = $state<string | null>(null);
   const hide = new SvelteSet<string>();
 
+  const loadedNetworkId = $derived(d?.network.id);
   $effect(() => {
     const q = app.route.query.get('ip');
-    if (q && isV4(q)) untrack(() => {
+    if (loadedNetworkId === id && q && isV4(q)) untrack(() => {
       picked = q;
       pickedRow = null;
       tick().then(() => document.querySelector(`[data-row="a-${CSS.escape(q)}"]`)?.scrollIntoView({ block: 'nearest' }));
@@ -33,11 +32,6 @@
   const base = $derived(d && isV4(d.first) ? num4(d.first) : 0);
   const map = $derived(!!d?.cells.length);
   const ip = $derived(picked ?? d?.conflicts[0]?.ip ?? d?.members[0]?.ip ?? n?.gateway ?? d?.first ?? '');
-  const cell = $derived(map ? d!.cells[num4(ip) - base] : undefined);
-  const here = $derived(d?.members.filter((m) => m.ip === ip) ?? []);
-  const range = $derived.by(() =>
-    ip && n && isV4(ip) ? n.ranges.filter((x) => isV4(x.from) && num4(x.from) <= num4(ip) && num4(x.to) >= num4(ip)) : [],
-  );
   const membersByIp = $derived.by(() => {
     const m = new Map<string, Member[]>();
     for (const x of d?.members ?? []) {
@@ -48,13 +42,13 @@
     return m;
   });
 
-  const rangeColorAt = (addr: string): number | null => {
+  const rangeAt = (addr: string): Range | null => {
     if (!n || !isV4(addr)) return null;
     const v = num4(addr);
     // Reservierte Bereiche haben Vorrang vor DHCP, schmalere vor breiteren.
     const hits = n.ranges.filter((x) => isV4(x.from) && num4(x.from) <= v && num4(x.to) >= v);
     hits.sort((a, b) => +(a.type !== 'reserved') - +(b.type !== 'reserved') || (num4(a.to) - num4(a.from)) - (num4(b.to) - num4(b.from)));
-    return hits[0]?.color ?? null;
+    return hits[0] ?? null;
   };
 
   const cellClass = (raw: string, addr: string) => {
@@ -99,7 +93,7 @@
       for (let j = 0; j < 10 && i + j < d.cells.length; j++) {
         const x = ip4(base + i + j);
         const raw = d.cells[i + j];
-        items.push({ ip: x, last: (base + i + j) % 256, raw, cls: cellClass(raw, x), color: rangeColorAt(x) });
+        items.push({ ip: x, last: (base + i + j) % 256, raw, cls: cellClass(raw, x), color: rangeAt(x)?.color ?? null });
       }
       const o3 = Math.floor((base + i) / 256) % 256;
       const o4 = (base + i) % 256;
@@ -118,18 +112,46 @@
     return isV4(d.first) ? l.sort((a, b) => a.at - b.at) : l.sort((a, b) => +!!b.r - +!!a.r);
   });
 
-  const neighbors = $derived.by(() => {
-    const l = app.tree!.networks, i = l.findIndex((x) => x.id === id);
-    return i < 0 || l.length < 2 ? null : [l[(i + l.length - 1) % l.length].id, l[(i + 1) % l.length].id];
-  });
   const short = (x: string) => (map ? x.slice(x.split('.').slice(0, +n!.cidr.split('/')[1] >= 24 ? 3 : 2).join('.').length) : x);
 
-  function pick(x: string, focus = false, rowKey?: string) {
+  function detailFor(addr: string, entityId?: number): DetailTarget {
+    const target = entityId ?? membersByIp.get(addr)?.[0]?.entity.id ?? (addr === n?.gateway ? d?.gateway_entity?.id : undefined);
+    if (target != null) return { kind: 'entity', id: target, ip: addr, networkId: id };
+    const range = rangeAt(addr);
+    return {
+      kind: 'ip', ip: addr, networkId: id,
+      cell: map ? d!.cells[num4(addr) - base] : addr === n?.gateway ? 'gateway' : undefined,
+      rangeLabel: range?.label ?? undefined, rangeType: range?.type,
+    };
+  }
+
+  function syncDetail(addr: string) {
+    const member = pickedRow ? lines.find((line) => line.key === pickedRow)?.m : undefined;
+    app.setDetail(detailFor(addr, member?.entity.id));
+  }
+
+  $effect(() => {
+    if (d && ip) syncDetail(ip);
+  });
+
+  function toggleDetails() {
+    if (!app.detailOpen && app.detail?.networkId !== id) syncDetail(ip);
+    app.toggleDetail();
+  }
+
+  function openForIp(addr: string, entityId?: number) {
+    const target = detailFor(addr, entityId);
+    if (target.kind === 'entity') app.openEntity(target.id, { ip: addr, networkId: id });
+    else app.openIp(addr, target);
+  }
+
+  function pick(x: string, focus = false, line?: Line, open = false) {
     picked = x;
-    pickedRow = rowKey ?? null;
+    pickedRow = line?.key ?? null;
+    if (open) openForIp(x, line?.m?.entity.id);
     tick().then(() => {
       if (focus && isV4(x)) document.querySelector<HTMLElement>(`[data-cell="${CSS.escape(x)}"]`)?.focus({ preventScroll: true });
-      document.querySelector(`[data-row^="a-"][data-ip="${CSS.escape(x)}"]`)?.scrollIntoView({ block: 'nearest' });
+      if (!line) document.querySelector(`[data-row^="a-"][data-ip="${CSS.escape(x)}"]`)?.scrollIntoView({ block: 'nearest' });
     });
   }
 
@@ -141,9 +163,10 @@
       e.stopPropagation();
       const j = i + step;
       if (j >= 0 && j < d!.cells.length) pick(ip4(base + j), true);
-    } else if (e.key === 'Enter' && here[0]) {
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      app.go('geraet/' + here[0].entity.id);
+      e.stopPropagation();
+      openForIp(ip, membersByIp.get(ip)?.[0]?.entity.id);
     } else if (e.key === 'y') {
       e.preventDefault();
       e.stopPropagation();
@@ -160,14 +183,6 @@
 
   const stateLbl = (c: string) => (c === 'sugg' ? 'abweichend' : CELL[c] ?? c);
   const label = (c: string, x: string) => `${x}, ${stateLbl(c)}${d!.members.filter((m) => m.ip === x).map((m) => ', ' + m.entity.name).join('')}`;
-  const remove = () =>
-    app.confirm(
-      'Netz löschen',
-      `„${n!.name}“ (${n!.cidr}) wird mit seinen Adressbereichen gelöscht. Die Einträge und ihre Adressen bleiben erhalten.`,
-      'Löschen',
-      async () => { await del('/networks/' + id); app.go('netze'); },
-    );
-  const removeRange = (x: Range) => app.run(() => del(`/networks/${id}/ranges/${x.id}`), 'Adressbereich entfernt');
 </script>
 
 <svelte:window onkeydown={key} />
@@ -178,19 +193,15 @@
       <Icon name="grid-dots" />Raster
     </button>
   {/if}
-  <button class="btn hide-s" onclick={() => rangeForm(id)}><Icon name="plus" />Bereich</button>
-  <button class="btn" onclick={() => networkForm(n)}><Icon name="pencil" />Bearbeiten</button>
-  <button class="btn hide-s" onclick={remove} aria-label="Netz löschen" title="Netz löschen"><Icon name="trash" /></button>
-  {#if neighbors}
-    <a class="btn hide-s" href="#/netz/{neighbors[0]}" aria-label="Voriges Netz" title="Voriges Netz"><Icon name="chevron-up" /></a>
-    <a class="btn hide-s" href="#/netz/{neighbors[1]}" aria-label="Nächstes Netz" title="Nächstes Netz"><Icon name="chevron-down" /></a>
-  {/if}
+  <button class="btn" aria-pressed={app.detailOpen} aria-label="Details {app.detailOpen ? 'ausblenden' : 'einblenden'}" onclick={toggleDetails}>
+    <Icon name="info-circle" />Details
+  </button>
 {/if}{/snippet}
 
 {#if r.error?.status === 404}
   <Missing what="Dieses Netz gibt es nicht mehr." />
 {:else if d && n}
-  <Page title={(n.vlan ? n.vlan + ' ' : '') + n.name} icon="grid-dots" crumbs={[['Netze', 'netze']]} {acts} trail={{ text: n.name, title: n.name }}>
+  <Page title={(n.vlan ? n.vlan + ' ' : '') + n.name} icon="grid-dots" crumbs={[['Dashboard', 'dashboard']]} {acts} trail={{ text: n.name, title: n.name }}>
     <div class="kv1">
       <span><i>Präfix</i>{n.cidr}</span>
       {#if n.gateway}<span><i>Gateway</i>{n.gateway}</span>{/if}
@@ -201,6 +212,15 @@
     </div>
 
     <div class="scroll">
+      {#each d.conflicts as c}
+        <div class="note {c.error ? 'dan-b' : 'warn-b'}">
+          {#if c.error}<b class="dan"><Glyph name="err" />{c.ip} {FINDING[c.kind]?.[0]}</b>{:else}<b class="warn">? {c.ip} {FINDING[c.kind]?.[0]}</b>{/if}<br />
+          {c.entities.map((x) => x.name).join(' und ')} beanspruchen dieselbe Adresse. <a class="lnk" href="#/pruefen">{c.error ? 'Konflikt' : 'Hinweis'} prüfen</a>
+        </div>
+      {/each}
+      {#if !map}
+        <div class="note">{isV4(d.first) ? 'Ein Raster gibt es bis /22.' : 'Für IPv6 gibt es kein Raster.'} Gezeigt werden die bekannten Adressen.</div>
+      {/if}
       <div class="ws10" class:right={app.mapPos === 'right'} class:map-hidden={!app.mapOpen || !map}>
         {#if map}
           <div class="map10-slot" inert={!app.mapOpen}>
@@ -208,6 +228,7 @@
               <div class="map10-top">
                 <h2>Adressraster</h2>
                 <span class="mut">10/Zeile</span>
+                <button class="tool" aria-label="Ausgewählte IP {ip} kopieren" title="{ip} kopieren" onclick={() => app.copy(ip)}><Icon name="copy" /></button>
               </div>
               {#if n.ranges.length}
                 <div class="area-pills">
@@ -234,7 +255,7 @@
                         aria-current={it.ip === ip ? 'true' : undefined}
                         aria-label={label(it.cls, it.ip)}
                         title={label(it.cls, it.ip)}
-                        onclick={() => pick(it.ip)}
+                        onclick={() => pick(it.ip, false, undefined, true)}
                         onmouseenter={() => (hot = it.ip)}
                         onmouseleave={() => (hot = null)}
                       >{it.cls === 'conflict' ? '!' + it.last : it.last}</button>
@@ -256,49 +277,17 @@
         {/if}
 
         <div class="tbl10-panel">
-          {#if map && cell}
-            {@const disp = cellClass(cell, ip)}
-            <div class="det" aria-live="polite">
-              <div class="t"><Ip {ip} /><span class={disp === 'conflict' ? 'dan' : 'mut'}>{stateLbl(disp)}</span></div>
-              {#each here as m}
-                <dl>
-                  <dt>Objekt</dt><dd><a class="lnk" href="#/geraet/{m.entity.id}">{m.entity.name}</a></dd>
-                  {#if m.hostname}<dt>Hostname</dt><dd class="mono">{m.hostname}</dd>{/if}
-                  <dt>MAC</dt><dd>{#if m.mac}{m.mac}{:else}<span class="mut">nicht bekannt</span>{/if}</dd>
-                  <dt>Zuweisung</dt><dd>{ASSIGN[m.assignment]}{#each range as x}<span class="mut">, im {x.type === 'dhcp' ? 'DHCP-Bereich' : 'Adressbereich'}{x.label ? ` ${x.label}` : ''}</span>{/each}</dd>
-                  <dt>Gesehen</dt><dd>{when(m.seen)}</dd>
-                </dl>
-              {:else}
-                <p>{cell === 'gateway' ? 'Gateway dieses Netzes.' : cell === 'dhcp' || cell === 'reserved' ? range.map((x) => `${x.type === 'dhcp' ? 'DHCP-Bereich' : 'Adressbereich'}${x.label ? ': ' + x.label : ''}`).join(', ') + ', bisher nicht beobachtet.' : cell === 'net' ? 'Netz- oder Broadcast-Adresse, nicht vergebbar.' : 'Bisher nicht beobachtet. Das heißt nicht, dass die Adresse frei ist.'}</p>
-              {/each}
-              <div class="acts2">
-                {#if here[0]}<a class="btn pri" href="#/geraet/{here[0].entity.id}">Öffnen</a>{:else if cell !== 'net'}<button class="btn" onclick={() => (app.entityForm = { preset: { ip } })}><Icon name="plus" />Eintrag</button>{/if}
-                <button class="btn" onclick={() => app.copy(ip)}>IP kopieren</button>
-                {#if cell === 'unknown' || cell === 'dhcp'}<button class="btn" onclick={() => rangeForm(id, undefined, { from: ip, type: 'reserved' })}>Reservieren</button>{/if}
-              </div>
-            </div>
-          {/if}
-
-          {#each d.conflicts as c}
-            <div class="note {c.error ? 'dan-b' : 'warn-b'}">
-              {#if c.error}<b class="dan"><Glyph name="err" />{c.ip} {FINDING[c.kind]?.[0]}</b>{:else}<b class="warn">? {c.ip} {FINDING[c.kind]?.[0]}</b>{/if}<br />
-              {c.entities.map((x) => x.name).join(' und ')} beanspruchen dieselbe Adresse. <a class="lnk" href="#/pruefen">{c.error ? 'Konflikt' : 'Hinweis'} prüfen</a>
-            </div>
-          {/each}
-          {#if !map}
-            <div class="note">{isV4(d.first) ? 'Ein Raster gibt es bis /22.' : 'Für IPv6 gibt es kein Raster.'} Gezeigt werden die bekannten Adressen.</div>
-          {/if}
-
           {#if lines.length}
             <div class="net-tbl">
             <table>
               <colgroup>
-                <col style:width={map ? '9ch' : '20ch'} />
+                <col style:width={map ? '9ch' : '18ch'} />
                 <col />
-                <col class="w-m" style:width="15ch" />
-                <col class="w-m" style:width="19ch" />
-                <col style:width={map ? '26ch' : '20ch'} />
+                <col class="w-m" style:width="14ch" />
+                <col class="w-m" style:width="18ch" />
+                <col style:width={map ? '22ch' : '18ch'} />
                 <col class="w-m" style:width="7ch" />
+                <col style:width="4.5rem" />
               </colgroup>
               <thead>
                 <tr>
@@ -308,43 +297,53 @@
                   <th class="w-m">MAC</th>
                   <th>Status</th>
                   <th class="w-m">Quelle</th>
+                  <th><span class="sr">Aktionen</span></th>
                 </tr>
               </thead>
               <tbody>
                 {#each lines as l (l.key)}
                   {#if l.r}
                     <tr class="rng rng-h" data-c={l.r.color != null ? String(l.r.color) : undefined}>
-                      <td colspan="6">
+                      <td colspan="7">
                         <span class="tag-chip" data-c={l.r.color != null ? String(l.r.color) : undefined}><i></i>{l.r.label || (l.r.type === 'dhcp' ? 'DHCP-Bereich' : 'Adressbereich')}</span>
                         &ensp;<span class="mono mut">{short(l.r.from)}{l.r.to !== l.r.from ? ' – ' + short(l.r.to) : ''}</span>
                         {#if l.r.type === 'dhcp'}<span class="kind-pill">DHCP</span>{/if}
-                        &ensp;<button class="lnk" onclick={() => rangeForm(id, l.r)}>ändern</button>
-                        &ensp;<button class="lnk" onclick={() => removeRange(l.r!)}>entfernen</button>
                       </td>
                     </tr>
-                  {:else if l.gw}
-                    <tr class="ip-row" data-row="a-{n.gateway}" data-ip={n.gateway} use:row>
-                      <td class:n={map}>{short(n.gateway!)}</td>
-                      <td>Gateway</td>
-                      <td class="w-m mut">–</td>
-                      <td class="w-m mut">–</td>
-                      <td class="mut">Gateway</td>
-                      <td class="w-m"></td>
-                    </tr>
-                  {:else if l.m}
+                  {:else if l.gw || l.m}
+                    {@const addr = l.m?.ip ?? n.gateway!}
                     {@const m = l.m}
-                    {@const c = memberClass(m)}
-                    {@const isSel = pickedRow ? pickedRow === l.key : m.ip === ip && d.members.find((x) => x.ip === m.ip) === m}
-                    <tr class="ip-row" class:sel={isSel} class:hot={m.ip === hot} data-c={m.area_color != null ? String(m.area_color) : undefined} data-row="a-{m.ip}" data-ip={m.ip} data-href="geraet/{m.entity.id}" use:row onclick={() => pick(m.ip, false, l.key)} onfocus={() => pick(m.ip, false, l.key)} onmouseenter={() => (hot = m.ip)} onmouseleave={() => (hot = null)}>
-                      <td class:n={map}>{#if map}{short(m.ip)}{:else}<Ip ip={m.ip} />{/if}</td>
-                      <td title={m.entity.name}><a href="#/geraet/{m.entity.id}" tabindex="-1">{m.entity.name}</a>{#if m.interfaces > 1}<span class="mut">{' ' + (m.interface ?? MEDIUM[m.medium])}</span>{/if}</td>
-                      <td class="w-m mono mut">{m.hostname ?? '–'}</td>
-                      <td class="w-m mono mut">{m.mac ?? '–'}</td>
-                      <td class={c === 'conflict' ? 'dan' : c === 'sugg' ? 'warn' : 'mut'} title={m.entity.status_name}>
-                        <Status status={m.entity.status} name={m.entity.status_name} archived={m.entity.archived} />
-                        {#if m.scope !== 'lan'} <span class="mut">{SCOPE[m.scope]}</span>{:else if c === 'conflict' || c === 'sugg'} <span>{stateLbl(c)}</span>{/if}
+                    {@const isSel = pickedRow ? pickedRow === l.key : addr === ip && membersByIp.get(addr)?.[0] === m}
+                    <tr class="ip-row" class:sel={isSel} class:hot={addr === hot} data-c={m?.area_color != null ? String(m.area_color) : undefined}
+                      data-row="a-{addr}" data-ip={addr} use:row
+                      onclick={(e) => { if (!(e.target as Element).closest('button')) pick(addr, false, l, true); }}
+                      onkeydown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.stopPropagation(); pick(addr, false, l, true); } }}
+                      onfocus={() => pick(addr, false, l)} onmouseenter={() => (hot = addr)} onmouseleave={() => (hot = null)}>
+                      {#if !m}
+                        <td class:n={map}>{short(n.gateway!)}</td>
+                        <td>Gateway</td>
+                        <td class="w-m mut">–</td>
+                        <td class="w-m mut">–</td>
+                        <td class="mut">Gateway</td>
+                        <td class="w-m"></td>
+                      {:else}
+                        {@const c = memberClass(m)}
+                        <td class:n={map}>{#if map}{short(m.ip)}{:else}<Ip ip={m.ip} />{/if}</td>
+                        <td title={m.entity.name}>{m.entity.name}{#if m.interfaces > 1}<span class="mut">{' ' + (m.interface ?? MEDIUM[m.medium])}</span>{/if}</td>
+                        <td class="w-m mono mut">{m.hostname ?? '–'}</td>
+                        <td class="w-m mono mut">{m.mac ?? '–'}</td>
+                        <td class={c === 'conflict' ? 'dan' : c === 'sugg' ? 'warn' : 'mut'} title={m.entity.status_name}>
+                          <Status status={m.entity.status} name={m.entity.status_name} archived={m.entity.archived} />
+                          {#if m.scope !== 'lan'} <span class="mut">{SCOPE[m.scope]}</span>{:else if c === 'conflict' || c === 'sugg'} <span>{stateLbl(c)}</span>{/if}
+                        </td>
+                        <td class="w-m"><Sources sources={m.entity.sources} /></td>
+                      {/if}
+                      <td class="acts-td">
+                        <span class="row-acts">
+                          <button class="tool" aria-label="Details zu {addr} öffnen" title="Details öffnen" onclick={() => pick(addr, false, l, true)}><Icon name="info-circle" /></button>
+                          <button class="tool" aria-label="IP {addr} kopieren" title="IP kopieren" onclick={() => app.copy(addr)}><Icon name="copy" /></button>
+                        </span>
                       </td>
-                      <td class="w-m"><Sources sources={m.entity.sources} /></td>
                     </tr>
                   {/if}
                 {/each}
@@ -361,3 +360,12 @@
 {:else}
   <Page title="…" icon="grid-dots"><p class="load">{r.error?.message ?? 'Wird geladen …'}</p></Page>
 {/if}
+
+<style>
+  @container main (max-width: 640px) {
+    .tbl10-panel .net-tbl table { table-layout: fixed; }
+    th:first-child { width: 26%; }
+    th:last-child { width: 5rem; }
+    .ip-row td:first-child, .rng-h td { white-space: normal; overflow-wrap: anywhere; }
+  }
+</style>

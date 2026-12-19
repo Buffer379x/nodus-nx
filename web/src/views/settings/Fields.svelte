@@ -1,7 +1,6 @@
 <script lang="ts">
   import { app } from '../../lib/app.svelte';
   import { del, post, put } from '../../lib/api';
-  import { filterLink } from '../../lib/filter';
   import { plural } from '../../lib/format';
   import type { CustomField, Named } from '../../lib/types';
   import Icon from '../../components/Icon.svelte';
@@ -23,7 +22,7 @@
 
 {#snippet labels(k: Kind, list: Named[], key: string, title: string, none: string)}
   <section class="sec"><div class="h"><h2>{title}</h2><span class="mut">{list.length}</span><button class="r lnk" onclick={() => label(k)}>Hinzufügen</button></div>
-    {#each list as x (x.id)}<div class="or"><div><b>{x.name}</b></div><div class="oc"><a class="lnk" href={filterLink(key, x.name)}>{plural(x.count, 'Eintrag', 'Einträge')}</a><button class="tool" onclick={() => label(k, x)} aria-label="{x.name} umbenennen" title="Umbenennen"><Icon name="pencil" /></button><button class="tool" onclick={() => drop(k, x)} aria-label="{x.name} löschen" title="Löschen"><Icon name="trash" /></button></div></div>{:else}<p class="set-n mut">{none}</p>{/each}</section>
+    {#each list as x (x.id)}<div class="or"><div><b>{x.name}</b></div><div class="oc"><span class="mut">{plural(x.count, 'Eintrag', 'Einträge')}</span><button class="tool" onclick={() => label(k, x)} aria-label="{x.name} umbenennen" title="Umbenennen"><Icon name="pencil" /></button><button class="tool" onclick={() => drop(k, x)} aria-label="{x.name} löschen" title="Löschen"><Icon name="trash" /></button></div></div>{:else}<p class="set-n mut">{none}</p>{/each}</section>
 {/snippet}
 {@render labels('categories', m.categories, 'kategorie', 'Kategorien', 'Noch keine. Sie entstehen auch beim Bearbeiten eines Eintrags.')}
 {#if showTags}{@render labels('tags', m.tags, 'tag', 'Schlagwörter', 'Noch keine.')}{/if}

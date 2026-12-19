@@ -3,11 +3,10 @@
   import Icon from './Icon.svelte';
   import Layer from './Layer.svelte';
   const G: Record<string, [string, string][]> = {
-    Überall: [['/|Strg K', 'Suchen oder Befehl'], ['n', 'neuer Eintrag'], ['g|u', 'Statusbericht'], ['g|i', 'Inventar'], ['g|p', 'Prüfen'], ['g|v', 'Verlauf'], ['g|e', 'Einstellungen'], ['e', 'Navigation ansteuern'], ['b', 'Navigation ein/aus'], ['h', 'Verlauf ein/aus'], ['t', 'hell / dunkel']],
-    Zeilen: [['j|k|↑|↓', 'Auswahl bewegen'], ['Pos1|Ende', 'erste, letzte Zeile'], ['Enter', 'öffnen'], ['x', 'zur Auswahl'], ['y', 'IP kopieren'], ['f', 'Filterausdruck'], ['i', 'Inspektor ein/aus']],
-    Navigation: [['↑|↓', 'Knoten wählen'], ['←|→', 'zu- und aufklappen'], ['Enter', 'öffnen'], ['Alt ↑|Alt ↓', 'Ansicht verschieben'], ['Esc', 'zurück zum Inhalt']],
+    Überall: [['/|Strg K', 'Suchen oder Befehl'], ['n', 'neuer Eintrag'], ['g|d', 'Dashboard'], ['g|p', 'Prüfen'], ['g|v', 'Verlauf'], ['g|e', 'Einstellungen'], ['e', 'Navigation ansteuern'], ['b', 'Navigation ein/aus'], ['i', 'Details ein/aus'], ['h', 'Verlauf ein/aus'], ['t', 'hell / dunkel']],
+    Zeilen: [['j|k|↑|↓', 'Auswahl bewegen'], ['Pos1|Ende', 'erste, letzte Zeile'], ['Enter', 'Details öffnen'], ['y', 'IP kopieren']],
+    Navigation: [['↑|↓', 'Knoten wählen'], ['←|→', 'zu- und aufklappen'], ['Enter', 'öffnen'], ['Esc', 'zurück zum Inhalt']],
     Netz: [['m', 'ins Adressraster'], ['Pfeile', 'Adresse wählen']],
-    Gerät: [['o', 'Wert manuell festlegen']],
   };
 </script>
 

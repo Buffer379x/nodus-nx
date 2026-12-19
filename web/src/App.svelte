@@ -8,11 +8,10 @@
   import Keys from './components/Keys.svelte';
   import FormDialog from './components/FormDialog.svelte';
   import EntityForm from './components/EntityForm.svelte';
+  import EntityDrawer from './components/EntityDrawer.svelte';
   import Auth from './views/Auth.svelte';
-  import Report from './views/Report.svelte';
-  import Inventory from './views/Inventory.svelte';
+  import Dashboard from './views/Dashboard.svelte';
   import Network from './views/Network.svelte';
-  import Device from './views/Device.svelte';
   import Lazy from './components/Lazy.svelte';
   import Missing from './views/Missing.svelte';
 
@@ -26,7 +25,6 @@
     review: () => import('./views/Review.svelte'),
     history: () => import('./views/History.svelte'),
     group: () => import('./views/Group.svelte'),
-    networks: () => import('./views/Networks.svelte'),
   };
   const parts = $derived(app.route.parts);
   const modal = $derived(!!app.layer || !!app.form || !!app.entityForm);
@@ -47,7 +45,7 @@
     const tree = !!document.activeElement?.closest('#tree'), grid = !!document.activeElement?.closest('#hex');
     if (chord === 'g') {
       chord = '';
-      const to = { u: 'uebersicht', i: 'inventar', p: 'pruefen', v: 'verlauf', e: 'einstellungen' }[e.key];
+      const to = { d: 'dashboard', u: 'dashboard', p: 'pruefen', v: 'verlauf', e: 'einstellungen' }[e.key];
       if (to) { e.preventDefault(); app.go(to); return; }
     }
     const act: Record<string, () => void> = {
@@ -56,7 +54,7 @@
       g: () => { chord = 'g'; clearTimeout(chordT); chordT = setTimeout(() => (chord = ''), 1200) as unknown as number; },
       b: () => app.toggleNav(),
       t: () => app.setMode(app.dark ? 'light' : 'dark'),
-      i: () => app.toggleInsp(),
+      i: () => app.toggleDetail(),
       h: () => document.querySelector<HTMLElement>('.hist-b')?.click(),
       n: () => (app.entityForm = {}),
       e: () => { app.setNav(true); tick().then(() => document.querySelector<HTMLElement>('#tree .tn[tabindex="0"]')?.focus()); },
@@ -67,6 +65,7 @@
       y: () => { const ip = rows.ip(); if (ip) app.copy(ip); else app.say('Die gewählte Zeile hat keine Adresse', 'warn'); },
     });
     if (!tree && !grid && e.key === 'Enter' && (document.activeElement === document.body || document.activeElement?.matches('#main, [data-row]'))) act.Enter = () => rows.open();
+    if (e.key === 'Escape' && app.detailOpen) act.Escape = () => app.closeDetail();
     if (e.key === 'Escape' && app.hist && innerWidth <= 1240) act.Escape = () => app.toggleHist();
     if (e.key === 'Escape' && app.drawer) act.Escape = () => (app.drawer = false);
     if (e.key === 'Escape' && tree) act.Escape = () => document.getElementById('main')?.focus();
@@ -86,11 +85,9 @@
     <a class="skip" href="#main" onclick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Zum Inhalt springen</a>
     <Nav />
     <div class="scrim" role="presentation" onclick={() => (app.drawer = false)}></div>
-    {#if parts[0] === 'uebersicht'}<Report />
-    {:else if parts[0] === 'inventar'}{#key app.route.path}<Inventory view={parts[1] ? +parts[1] : null} />{/key}
-    {:else if parts[0] === 'netze'}<Lazy load={lazy.networks} props={{}} />
+    {#if parts[0] === 'dashboard'}<Dashboard />
     {:else if parts[0] === 'netz'}{#key parts[1]}<Network id={+parts[1]} />{/key}
-    {:else if parts[0] === 'geraet'}{#key parts[1] + (parts[2] ?? '')}{#if parts[2]}<Lazy load={lazy.group} props={{ host: +parts[1], kind: parts[2] }} />{:else}<Device id={+parts[1]} />{/if}{/key}
+    {:else if parts[0] === 'geraet' && parts[2]}<Lazy load={lazy.group} props={{ host: +parts[1], kind: parts[2] }} />
     {:else if parts[0] === 'backup' && on('backup')}{#if parts[1]}{#key parts[1]}<Lazy load={lazy.job} props={{ id: +parts[1] }} />{/key}{:else}<Lazy load={lazy.backup} props={{}} />{/if}
     {:else if parts[0] === 'datentraeger' && on('disks')}<Lazy load={lazy.group} props={{ host: null, kind: 'disk' }} />
     {:else if parts[0] === 'topologie' && on('topology')}<Lazy load={lazy.topology} props={{}} />
@@ -99,6 +96,7 @@
     {:else if parts[0] === 'verlauf'}<Lazy load={lazy.history} props={{}} />
     {:else if parts[0] === 'einstellungen'}<Lazy load={lazy.settings} props={{ page: parts[1] ?? 'darstellung' }} />
     {:else}<Missing />{/if}
+    <EntityDrawer />
     <StatusBar />
   </div>
   {#if app.layer === 'palette'}<Palette />{:else if app.layer === 'keys'}<Keys />{/if}

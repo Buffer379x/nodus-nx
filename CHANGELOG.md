@@ -2,6 +2,16 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.1 (19.12.2026)
+
+### Geändert
+- **Dashboard ersetzt Statusbericht & Alle Netze:** Der bisherige „Statusbericht“ heißt jetzt **Dashboard** (`#/dashboard`) und zeigt die VLAN-Karten sowie die kompakte Übersichtstabelle der vergebenen IP-Adressen mit seitlicher Bereichs-Farbmarkierung (`3px` links wie auf den Netzseiten). Der Button `+ Netz` entfällt auf der Hauptseite; Netze und Adressbereiche werden ausschließlich über **Einstellungen → Bereiche & Tags** gepflegt.
+- **Schlankere Navigation:** Die Seiten „Alle Netze“ und „Inventar“, der Menüpunkt „Hosts“ (samt Server-Untereinträgen) sowie das Aufklappen einzelner Einträge/IPs unter „Netze“ entfallen.
+- **Slide-In-Detailfenster statt einzelner Geräteseite:** Ein Klick auf ein Gerät oder einen IP-Eintrag öffnet die Details als Slide-In-Fenster auf der gegenüberliegenden Seite des `Adressraster` (gleiche 160-ms-Animation). Auf Netzseiten entfallen `+ Bereich`, `Bearbeiten`, `Löschen` sowie `Hoch`/`Runter`; stattdessen schaltet der Button **Details** neben **Raster** das Fenster um.
+- **Raster und Tabelle auf gleicher Höhe:** Die bisherige Box über der Netztabelle entfällt; Schnellaktionen stehen als kompakte Icons direkt in der Zeile bzw. am Rasterkopf. `Adressraster` und Tabelle beginnen immer auf exakt derselben Höhe.
+- **Bereiche auf Netzseiten nur lesend:** DHCP- und eigene Adressbereiche lassen sich auf Netzseiten nicht mehr direkt ändern oder entfernen; die Pflege erfolgt einheitlich in **Einstellungen → Bereiche & Tags**.
+- **Versionsnummer in der Statusleiste:** Ganz unten in der Statusleiste steht die laufende Version (z. B. `v1.1.1`).
+
 ## 1.1.0 (18.12.2026)
 
 ### Hinzugefügt

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { resource } from '../lib/app.svelte';
+  import { app, resource } from '../lib/app.svelte';
   import { CELL, num4, isV4, SOURCE } from '../lib/format';
-  import { networkForm } from '../lib/forms';
   import { row } from '../lib/rows.svelte';
   import type { AssignedOverview } from '../lib/types';
-  import Icon from '../components/Icon.svelte';
   import Ip from '../components/Ip.svelte';
   import Page from '../components/Page.svelte';
+
+  type Item = AssignedOverview['items'][number];
 
   const r = resource<AssignedOverview>(() => '/networks/assigned');
   let query = $state('');
@@ -33,27 +33,31 @@
     return Math.max(0, total - covered);
   };
 
-  function statusLabel(it: AssignedOverview['items'][number]) {
+  function statusLabel(it: Item) {
     if (it.cell === 'conflict') return ['dan', '! Konflikt'];
     if (it.deviates) return ['warn', '≠ abweichend'];
     if (it.state === 'documented') return ['mut', 'eingetragen'];
     const s = it.source ? SOURCE[it.source]?.[0] ?? it.source : '';
     return ['ok', s ? `✓ ${s}` : CELL[it.state] ?? it.state];
   }
+
+  const show = (it: Item) => app.openEntity(it.entity.id, { ip: it.ip, networkId: it.network_id });
+  /** Enter und Leertaste auf der fokussierten Zeile öffnen das Detailfenster. */
+  function key(e: KeyboardEvent, it: Item) {
+    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    show(it);
+  }
 </script>
 
-{#snippet acts()}
-  <button class="btn pri" onclick={() => networkForm()}><Icon name="plus" />Netz</button>
-{/snippet}
-
-<Page title="Alle Netze" icon="grid-dots" crumbs={[['Netze']]} {acts} trail={null}>
+<Page title="Dashboard" icon="list-details" crumbs={[]} trail={null}>
   <div class="scroll"><div class="pad">
     {#if !r.data}
       <p class="load">{r.error?.message ?? 'Wird geladen …'}</p>
     {:else if !r.data.networks.length}
       <div class="empty">
-        <p><b>Noch keine Netze angelegt.</b> Lege dein erstes VLAN oder Subnetz an, danach ordnet Nodus.nx jede Adresse automatisch zu.</p>
-        <div class="acts2"><button class="btn pri" onclick={() => networkForm()}><Icon name="plus" />Netz anlegen</button></div>
+        <p><b>Noch keine Netze angelegt.</b> Netze und Bereiche legst du in den Einstellungen an, danach ordnet Nodus.nx jede Adresse automatisch zu.</p>
+        <p><a class="lnk" href="#/einstellungen/felder">Einstellungen → Bereiche &amp; Tags</a></p>
       </div>
     {:else}
       <div class="nm-cards">
@@ -118,10 +122,11 @@
               <tbody>
                 {#each filtered as it (it.address_id)}
                   {@const st = statusLabel(it)}
-                  <tr data-row="all-{it.address_id}" data-ip={it.ip} data-href="geraet/{it.entity.id}" data-c={it.area_color != null ? String(it.area_color) : undefined} use:row={{ open: 'click' }}>
+                  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                  <tr class="ip-row" data-row="all-{it.address_id}" data-ip={it.ip} data-c={it.area_color != null ? String(it.area_color) : undefined} use:row onclick={() => show(it)} onkeydown={(e) => key(e, it)}>
                     <td><Ip ip={it.ip} /></td>
                     <td class="w-m"><a class="net-pill" href="#/netz/{it.network_id}" onclick={(e) => e.stopPropagation()}>{it.vlan ? `${it.vlan} · ` : ''}{it.network_name}</a></td>
-                    <td><a href="#/geraet/{it.entity.id}" tabindex="-1">{it.entity.name}</a></td>
+                    <td><a href="#/geraet/{it.entity.id}" tabindex="-1" onclick={(e) => e.preventDefault()}>{it.entity.name}</a></td>
                     <td class="w-m mut mono">{it.hostname ?? '–'}</td>
                     <td class="n {st[0]}">{st[1]}</td>
                   </tr>

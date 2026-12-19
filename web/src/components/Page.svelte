@@ -12,7 +12,7 @@
 <section class="work" aria-label="Arbeitsbereich" inert={app.drawer}>
   <div class="path">
     <button class="tool exp-btn" onclick={() => app.toggleNav()} aria-label="Navigation öffnen" aria-expanded={app.drawer} title="Navigation (b)"><Icon name="menu-2" /></button>
-    <a class="brand-s" href="#/uebersicht" aria-label="Nodus.nx, zum Statusbericht"><Brand word={false} /></a>
+    <a class="brand-s" href="#/dashboard" aria-label="Nodus.nx, zum Dashboard"><Brand word={false} /></a>
     <ol>{#each crumbs as [t, h]}<li>{#if h}<a href="#/{h}">{t}</a>{:else}{t}{/if}</li>{/each}<li><h1>{title}</h1></li></ol>
     <div class="acts">{@render acts?.()}{#if hasInspector}<button class="btn hide-s insp-b" aria-pressed={app.insp && !app.hist} aria-keyshortcuts="i" onclick={() => app.toggleInsp()}><Icon name="info-circle" />Inspektor</button>{/if}</div>
     {#if trail}<button class="tool hist-b" aria-pressed={app.hist} aria-expanded={app.hist} aria-controls="hist" aria-keyshortcuts="h" onclick={() => app.toggleHist()} aria-label="Verlauf" title="Verlauf ein- und ausblenden (h)"><Icon name="history" /></button>{/if}

@@ -2,7 +2,6 @@
   import { app } from '../lib/app.svelte';
   import { get, qs } from '../lib/api';
   import { KIND_ICON, ip4, num4, isV4 } from '../lib/format';
-  import { networkForm } from '../lib/forms';
   import type { Ref } from '../lib/types';
   import { SETTINGS } from '../views/settings/pages';
   import Icon from './Icon.svelte';
@@ -24,17 +23,16 @@
     return () => { clearTimeout(w); c.abort(); };
   });
   const views: Item[] = [
-    ['Statusbericht', 'list-details', 'uebersicht', 'g u', 'übersicht dashboard'], ['Inventar', 'table', 'inventar', 'g i', 'liste geräte'], ['Prüfen', 'git-compare', 'pruefen', 'g p', 'konflikte'], ['Verlauf', 'history', 'verlauf', 'g v', 'änderungen log'],
+    ['Dashboard', 'list-details', 'dashboard', 'g d', 'übersicht statusbericht alle netze'], ['Prüfen', 'git-compare', 'pruefen', 'g p', 'konflikte'], ['Verlauf', 'history', 'verlauf', 'g v', 'änderungen log'],
     ...(app.module('backup') ? [['Backup-Jobs', 'calendar-week', 'backup', '', 'duplicati sicherung woche']] : []), ...(app.module('disks') ? [['Datenträger', 'database', 'datentraeger', '', 'disks platten smart alter']] : []),
     ...(app.module('topology') ? [['Topologie', 'topology-star-3', 'topologie', '', 'uplink netzplan baum']] : []), ...(app.module('pages') ? [['Seiten', 'note', 'seiten', '', 'notizen anleitungen markdown']] : []),
-    ...app.tree!.views.map((v) => [v.name, 'bookmark', 'inventar/' + v.id, '', 'ansicht']), ...SETTINGS.map((s) => [`Einstellungen: ${s.name}`, s.icon, 'einstellungen/' + s.id, '', s.words]),
+    ...SETTINGS.map((s) => [`Einstellungen: ${s.name}`, s.icon, 'einstellungen/' + s.id, '', s.words]),
   ].map(([t, i, p, s, h]) => ({ g: 'Ansichten', t, i, s, run: go(p), hay: `${t} ${h}`.toLowerCase() }));
   const actions: Item[] = ([
     ['Neuer Eintrag', 'plus', 'n', () => (app.entityForm = {}), 'gerät anlegen'],
-    ['Neues Netz', 'network', '', () => networkForm(), 'vlan subnetz anlegen'],
     ['Hell oder dunkel', 'sun', 't', () => app.setMode(app.dark ? 'light' : 'dark'), 'modus'],
     ['Navigation ein- oder ausblenden', 'menu-2', 'b', () => app.toggleNav(), ''],
-    ['Inspektor ein- oder ausblenden', 'info-circle', 'i', () => app.toggleInsp(), ''],
+    ['Details ein- oder ausblenden', 'info-circle', 'i', () => app.toggleDetail(), 'inspektor'],
     ['Tastenübersicht zeigen', 'keyboard', '?', () => (app.layer = 'keys'), ''],
     ['Abmelden', 'logout', '', () => app.logout(), ''],
   ] as [string, string, string, () => void, string][]).map(([t, i, s, run, h]) => ({ g: 'Aktionen', t, i, s, run, hay: `${t} ${h}`.toLowerCase() }));
@@ -43,7 +41,7 @@
     if (cmd) return f(actions);
     if (!text) return [...app.recent.filter((r) => r.path !== app.route.path).slice(0, 5).map((r) => ({ g: 'Zuletzt', t: r.title, i: r.icon, s: '', run: go(r.path) })), ...views, ...actions];
     const out: Item[] = [
-      ...found.entities.map((e) => ({ g: 'Objekte', t: e.name, i: KIND_ICON[e.kind] ?? 'puzzle', s: e.archived ? 'archiviert' : (e.ip ?? ''), run: go('geraet/' + e.id) })),
+      ...found.entities.map((e) => ({ g: 'Objekte', t: e.name, i: KIND_ICON[e.kind] ?? 'puzzle', s: e.archived ? 'archiviert' : (e.ip ?? ''), run: () => app.openEntity(e.id) })),
       ...found.networks.map((n) => ({ g: 'Netze', t: (n.vlan ? n.vlan + ' ' : '') + n.name, i: 'grid-dots', s: n.cidr, run: go('netz/' + n.id) })),
       ...found.jobs.map((j) => ({ g: 'Backup-Jobs', t: j.name, i: 'calendar-week', s: '', run: go('backup/' + j.id) })),
       ...found.pages.map((p) => ({ g: 'Seiten', t: p.title, i: 'note', s: '', run: go('seiten/' + p.id) })),

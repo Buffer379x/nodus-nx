@@ -20,7 +20,7 @@ export async function mergeForm(e: Entity) {
       const go = async (take: string[]) => {
         const r = await post<{ operation: number }>(`/entities/${e.id}/merge`, { from: from.id, take });
         app.say(`${from.name} in ${e.name} zusammengeführt`, '', undo(r.operation));
-        app.go('geraet/' + e.id);
+        app.openEntity(e.id);
       };
       if (!clashes.length) return go([]);
       setTimeout(() => (app.form = {

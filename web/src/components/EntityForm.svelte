@@ -81,7 +81,7 @@
     if (Object.keys(c).length) body.custom = c;
     if (JSON.stringify(ifs) !== beforeIfs || !spec.id) body.interfaces = ifs.map((i) => ({ ...i, uplink: i.uplink ? +i.uplink : null, addresses: i.addresses.filter((a) => a.ip.trim()).map((a) => ({ ...a, network: a.network ? +a.network : null })) })).filter((i) => i.id || i.addresses.length || i.mac || i.name || i.uplink || i.uplink_detail);
     try {
-      if (spec.id) { await patch('/entities/' + spec.id, body); app.say(`${v.name} gespeichert`); } else { const r = await post<{ id: number }>('/entities', body); app.say(`${v.name} angelegt`); app.go('geraet/' + r.id); }
+      if (spec.id) { await patch('/entities/' + spec.id, body); app.say(`${v.name} gespeichert`); } else { const r = await post<{ id: number }>('/entities', body); app.say(`${v.name} angelegt`); app.openEntity(r.id); }
       close();
     } catch (x) { error = x as ApiError; await tick(); form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }
     busy = false;

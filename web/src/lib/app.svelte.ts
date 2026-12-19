@@ -12,6 +12,9 @@ export interface FormField {
 }
 export interface FormSpec { title: string; text?: string; fields: FormField[]; ok: string; danger?: boolean; submit: (v: Record<string, any>) => Promise<unknown> }
 export interface EntitySpec { id?: number; preset?: { ip?: string; host?: number; kind?: string } }
+export type DetailTarget =
+  | { kind: 'entity'; id: number; ip?: string; networkId?: number }
+  | { kind: 'ip'; ip: string; networkId?: number; cell?: string; rangeLabel?: string; rangeType?: string };
 
 const root = document.documentElement;
 export const narrow = () => matchMedia('(max-width: 900px)').matches;
@@ -24,13 +27,15 @@ class App {
   /** Zähler, der nach jeder Änderung am Bestand steigt. Ansichten laden dann neu. */
   revision = $state(0);
   live = $state(false);
-  route = $state({ path: 'uebersicht', parts: ['uebersicht'], query: new URLSearchParams() });
+  route = $state({ path: 'dashboard', parts: ['dashboard'], query: new URLSearchParams() });
   mode = $state<Mode>((ls.get('mode') as Mode) || 'dark');
   theme = $state(themeOf(root.dataset.theme));
   scheme = $state(schemeOf(root.dataset.scheme));
   row = $state(root.dataset.row || '24');
   mapPos = $state<'left' | 'right'>((ls.get('map-pos') as 'left' | 'right') || 'left');
   mapOpen = $state<boolean>(ls.get('map-open') !== '0');
+  detailOpen = $state(false);
+  detail = $state.raw<DetailTarget | null>(null);
   #mapPrefSet = false;
   nav = $state(ls.get('nav') !== '0');
   insp = $state(innerWidth > 1240 && ls.get('insp') !== '0');
@@ -77,7 +82,8 @@ class App {
   async enter() {
     await this.refresh();
     this.#listen();
-    if (!location.hash) location.replace('#/' + (this.settings.general?.start ?? 'uebersicht'));
+    const start = this.settings.general?.start;
+    if (!location.hash) location.replace('#/' + (start && !['uebersicht', 'inventar', 'netze'].includes(start) ? start : 'dashboard'));
     this.readRoute();
   }
   signedIn(user: string, token: string) {
@@ -121,10 +127,40 @@ class App {
 
   readRoute() {
     const [path, q] = location.hash.replace(/^#\/?/, '').split('?');
-    const clean = decodeURIComponent(path || 'uebersicht').replace(/\/$/, '');
+    let clean = decodeURIComponent(path || 'dashboard').replace(/\/$/, '');
+    const parts = clean.split('/');
+    // Entfernte Ansichten leiten sauber weiter; einzelne Geräte öffnen das Slide-In-Fenster.
+    if (parts[0] === 'geraet' && parts[1] && !parts[2] && /^\d+$/.test(parts[1])) {
+      this.openEntity(+parts[1]);
+      if (this.route.path !== clean) {
+        history.replaceState(null, '', '#/' + (this.route.path || 'dashboard'));
+        return;
+      }
+      clean = 'dashboard';
+    } else if (['uebersicht', 'inventar', 'netze'].includes(parts[0])) {
+      clean = 'dashboard';
+      history.replaceState(null, '', '#/dashboard' + (q ? '?' + q : ''));
+    }
     this.route = { path: clean, parts: clean.split('/'), query: new URLSearchParams(q ?? '') };
     this.drawer = false;
     if (narrow()) this.hist = false;
+  }
+  openEntity(id: number, ctx?: { ip?: string; networkId?: number }) {
+    this.detail = { kind: 'entity', id, ...ctx };
+    this.detailOpen = true;
+  }
+  openIp(ip: string, ctx?: { networkId?: number; cell?: string; rangeLabel?: string; rangeType?: string }) {
+    this.detail = { kind: 'ip', ip, ...ctx };
+    this.detailOpen = true;
+  }
+  setDetail(t: DetailTarget | null) {
+    this.detail = t;
+  }
+  toggleDetail() {
+    this.detailOpen = !this.detailOpen;
+  }
+  closeDetail() {
+    this.detailOpen = false;
   }
   go(path: string) {
     const h = '#/' + path;
