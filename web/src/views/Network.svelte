@@ -3,7 +3,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { app, resource, type DetailTarget } from '../lib/app.svelte';
   import { CELL, FINDING, ip4, isV4, MEDIUM, num4, SCOPE } from '../lib/format';
-  import { row } from '../lib/rows.svelte';
+  import { row, rows } from '../lib/rows.svelte';
   import type { Member, NetDetail, Range } from '../lib/types';
   import Glyph from '../components/Glyph.svelte';
   import Icon from '../components/Icon.svelte';
@@ -150,6 +150,20 @@
     });
   }
 
+  const rowsByEntity = $derived.by(() => {
+    const c = new Map<number, number>();
+    for (const m of d?.members ?? []) c.set(m.entity.id, (c.get(m.entity.id) ?? 0) + 1);
+    return c;
+  });
+
+  function focusTable(addr = ip) {
+    tick().then(() => {
+      const el = document.querySelector<HTMLElement>(`.tbl10-panel [data-ip="${CSS.escape(addr)}"]`);
+      if (el) rows.select(el);
+      else document.getElementById('main')?.focus({ preventScroll: true });
+    });
+  }
+
   function gridKey(e: KeyboardEvent) {
     const i = num4(ip) - base;
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -10, ArrowDown: 10 }[e.key];
@@ -166,11 +180,21 @@
       e.preventDefault();
       e.stopPropagation();
       app.copy(ip);
+    } else if (e.key === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (app.mapOpen) app.toggleMap();
+      focusTable(ip);
+    } else if (e.key === 'Escape' && !app.detailOpen && !app.form && !app.entityForm && !app.layer) {
+      e.preventDefault();
+      e.stopPropagation();
+      focusTable(ip);
     }
   }
 
   function key(e: KeyboardEvent) {
     if (e.key === 'm' && map && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).matches('input,textarea,select') && !app.form && !app.entityForm && !app.layer && isV4(ip)) {
+      if ((e.target as HTMLElement).closest('#hex')) return;
       e.preventDefault();
       if (!app.mapOpen) app.toggleMap();
       tick().then(() => {
@@ -281,17 +305,17 @@
             <div class="net-tbl">
             <table>
               <colgroup>
-                <col style:width={map ? '9ch' : '18ch'} />
+                <col style:width={map ? '16ch' : '19ch'} />
                 <col />
-                <col class="w-m" style:width="14ch" />
-                <col class="w-m" style:width="18ch" />
-                <col style:width={map ? '22ch' : '18ch'} />
+                <col class="w-m" style:width="10ch" />
+                <col class="w-m" style:width="19.5ch" />
+                <col style:width={map ? '25ch' : '23ch'} />
                 <col class="w-m" style:width="7ch" />
                 <col style:width="4.5rem" />
               </colgroup>
               <thead>
                 <tr>
-                  <th class:n={map}>{map ? 'IP' : 'Adresse'}</th>
+                  <th>{map ? 'IP' : 'Adresse'}</th>
                   <th>Objekt</th>
                   <th class="w-m">Hostname</th>
                   <th class="w-m">MAC</th>
@@ -320,7 +344,7 @@
                       onkeydown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.stopPropagation(); pick(addr, false, l, true); } }}
                       onfocus={() => pick(addr, false, l)} onmouseenter={() => (hot = addr)} onmouseleave={() => (hot = null)}>
                       {#if !m}
-                        <td class:n={map}>{short(n.gateway!)}</td>
+                        <td><Ip ip={n.gateway!} /></td>
                         <td>Gateway</td>
                         <td class="w-m mut">–</td>
                         <td class="w-m mut">–</td>
@@ -328,10 +352,12 @@
                         <td class="w-m"></td>
                       {:else}
                         {@const c = memberClass(m)}
-                        <td class:n={map}>{#if map}{short(m.ip)}{:else}<Ip ip={m.ip} />{/if}</td>
-                        <td title={m.entity.name}>{m.entity.name}{#if m.interfaces > 1}<span class="mut">{' ' + (m.interface ?? MEDIUM[m.medium])}</span>{/if}</td>
+                        {@const showIface = (rowsByEntity.get(m.entity.id) ?? 0) > 1}
+                        {@const extraMacs = m.alt_macs?.filter((x) => x.mac && x.mac !== m.mac) ?? []}
+                        <td><Ip ip={m.ip} /></td>
+                        <td title={m.entity.name}>{#if c === 'conflict'}<span class="m-st dan" title="Konflikt">!</span>{:else if c === 'sugg'}<span class="m-st warn" title="abweichend">?</span>{/if}{m.entity.name}{#if showIface}<span class="mut">{' ' + (m.interface ?? MEDIUM[m.medium])}</span>{/if}</td>
                         <td class="w-m mono mut">{m.hostname ?? '–'}</td>
-                        <td class="w-m mono mut">{m.mac ?? '–'}</td>
+                        <td class="w-m mono mut" title={extraMacs.length ? `Weitere MAC auf derselben IP: ${extraMacs.map((x) => `${x.mac}${x.interface ? ' (' + x.interface + ')' : ''}`).join(', ')}` : undefined}>{m.mac ?? '–'}{#if extraMacs.length}<span class="kind-pill">+{extraMacs.length}</span>{/if}</td>
                         <td class={c === 'conflict' ? 'dan' : c === 'sugg' ? 'warn' : 'mut'} title={m.entity.status_name}>
                           <Status status={m.entity.status} name={m.entity.status_name} archived={m.entity.archived} />
                           {#if m.scope !== 'lan'} <span class="mut">{SCOPE[m.scope]}</span>{:else if c === 'conflict' || c === 'sugg'} <span>{stateLbl(c)}</span>{/if}
@@ -362,10 +388,27 @@
 {/if}
 
 <style>
+  .m-st { display: none; font-weight: 700; margin-right: 4px; }
   @container main (max-width: 640px) {
-    .tbl10-panel .net-tbl table { table-layout: fixed; }
-    th:first-child { width: 26%; }
-    th:last-child { width: 5rem; }
-    .ip-row td:first-child, .rng-h td { white-space: normal; overflow-wrap: anywhere; }
+    .m-st { display: inline; }
+    .ws10 { padding-left: 8px; padding-right: 8px; }
+    .tbl10-panel .net-tbl table { table-layout: auto; width: 100%; }
+    .tbl10-panel .net-tbl col:nth-child(5),
+    .tbl10-panel .net-tbl th:nth-child(5),
+    .tbl10-panel .net-tbl td:nth-child(5) { display: none; }
+    .tbl10-panel .net-tbl col { width: auto !important; }
+    th:first-child { width: 1%; white-space: nowrap; padding-left: 6px; padding-right: 8px; }
+    th:last-child { width: 1%; white-space: nowrap; padding-right: 4px; }
+    .ip-row td:first-child { white-space: nowrap; padding-left: 6px; padding-right: 8px; font-size: var(--fs-s); }
+    .ip-row td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }
+    .ip-row td.acts-td { padding-right: 4px; text-align: right; }
+    .ip-row .row-acts { gap: 2px; }
+    .rng-h td { white-space: normal; overflow-wrap: anywhere; }
+  }
+  @container main (max-width: 360px) {
+    th:first-child, .ip-row td:first-child { padding-left: 4px; padding-right: 5px; }
+    .ip-row td:nth-child(2) { max-width: 0; width: 100%; padding-right: 4px; }
+    th:last-child, .ip-row td.acts-td { padding-right: 0; }
+    .ip-row .row-acts { gap: 0; }
   }
 </style>

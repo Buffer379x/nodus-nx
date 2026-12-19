@@ -81,9 +81,8 @@
     {/each}
   </div>
   <div class="nav-f">
-    <span class="sp"></span>
-    <button class="tool" aria-pressed={app.mode === 'dark'} onclick={() => app.setMode('dark')} title="Dunkel" aria-label="Dunkel"><Icon name="moon" /></button>
-    <button class="tool" aria-pressed={app.mode === 'light'} onclick={() => app.setMode('light')} title="Hell" aria-label="Hell"><Icon name="sun" /></button>
-    <a class="tool" href="#/einstellungen" aria-current={app.route.parts[0] === 'einstellungen' ? 'page' : undefined} title="Einstellungen" aria-label="Einstellungen"><Icon name="settings" /></a>
+    <a class="btn nav-set" href="#/einstellungen" aria-current={app.route.parts[0] === 'einstellungen' ? 'page' : undefined} title="Einstellungen" aria-label="Einstellungen"><Icon name="settings" /><span>Einstellungen</span></a>
+    <button class="tool nav-mode" aria-pressed={app.mode === 'dark'} onclick={() => app.setMode('dark')} title="Dunkel" aria-label="Dunkel"><Icon name="moon" /></button>
+    <button class="tool nav-mode" aria-pressed={app.mode === 'light'} onclick={() => app.setMode('light')} title="Hell" aria-label="Hell"><Icon name="sun" /></button>
   </div>
 </nav>

@@ -1,4 +1,4 @@
-// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.1). Aufruf: node e2e.mjs <url> [ordner für Bilder]
+// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.4). Aufruf: node e2e.mjs <url> [ordner für Bilder]
 // MOCK_HOST: private Adresse, unter der die Instanz diesen Rechner erreicht, etwa das Gateway des Docker-Netzes.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { KEY, mock, state as world } from './mock.mjs';
@@ -30,7 +30,7 @@ await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
 await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
-await t('Version in der Statusleiste', async () => /v1\.1\.3/.test(await p.textContent('.status .ver')));
+await t('Version in der Statusleiste', async () => /v1\.1\.4/.test(await p.textContent('.status .ver')));
 await t('Leeres Dashboard ohne +Netz', async () => {
   await go('dashboard');
   const txt = await main();
@@ -196,7 +196,33 @@ await t('Raster mit Tasten (j/k, Enter, m) und Schließen im Drawer', async () =
   const txt = await drawer().textContent();
   await drawer().getByRole('button', { name: 'Details schließen' }).click();
   await drawerClosed();
+  // Esc im Adressraster (ohne offenen Drawer) kehrt zur Liste zurück, Raster bleibt offen.
+  await p.focus('#main');
+  await p.keyboard.press('m');
+  await wait(80);
+  if (!(await p.evaluate(() => !!document.activeElement?.closest('#hex')))) throw new Error('m hat Raster nicht fokussiert');
+  await p.keyboard.press('Escape');
+  await wait(80);
+  if (await p.evaluate(() => !!document.activeElement?.closest('#hex'))) throw new Error('Esc hängt im Raster fest');
+  if ((await p.locator('.ws10.map-hidden').count()) !== 0) throw new Error('Esc sollte Raster offen lassen');
+  // m im Adressraster schließt es wieder und gibt den Fokus zurück; erneutes m öffnet es wieder.
+  await p.keyboard.press('m');
+  await wait(80);
+  await p.keyboard.press('m');
+  await wait(200);
+  if ((await p.locator('.ws10.map-hidden').count()) !== 1) throw new Error('m im Raster hat nicht geschlossen');
+  if (await p.evaluate(() => !!document.activeElement?.closest('#hex'))) throw new Error('m hängt im Raster fest');
+  await p.keyboard.press('m');
+  await wait(200);
+  if ((await p.locator('.ws10.map-hidden').count()) !== 0) throw new Error('m hat Raster nicht wieder geöffnet');
   return /10\.77\.33\.31/.test(txt) && /nicht beobachtet/.test(txt);
+});
+await t('Volle IP in VLAN-Tabelle', async () => {
+  const row = p.locator('.tbl10-panel tr.ip-row td:first-child .ip').first();
+  await row.waitFor();
+  const full = (await row.textContent()).trim();
+  const hasBold = (await row.locator('b').count()) === 1 && (await row.locator('i').count()) === 1;
+  return hasBold && /^\d+\.\d+\.\d+\.\d+$/.test(full);
 });
 await t('Reservieren mit visueller Farbauswahl im Popup', async () => {
   await p.click('[data-cell="10.77.33.31"]');
@@ -235,7 +261,22 @@ await t('Alles exportieren', async () => { await go('einstellungen/export'); for
 await t('Suchfeld oben rechts', async () => { const x = await p.evaluate(() => { const r = document.querySelector('.path .find').getBoundingClientRect(); return [innerWidth - r.right, r.top, document.querySelectorAll('.exp .find').length]; }); await p.locator('.path .find').click(); await p.locator('.pal input').waitFor(); await p.keyboard.press('Escape'); await wait(100); return x[0] < 40 && x[1] < 40 && x[2] === 0; });
 await t('Verlauf filtern und laden', async () => { await go('verlauf'); await wait(300); const a = await p.locator('table.log tr').count(); await p.getByRole('button', { name: 'Ältere laden' }).click(); await wait(400); const c = await p.locator('table.log tr').count(); await p.getByLabel('Verlauf durchsuchen').fill('bohrwerk'); await wait(500); const d = await p.locator('table.log tbody tr').count(); if (!(c > a && d > 0 && d < 30)) throw new Error([a, c, d].join()); });
 
-await t('Hauptseite nur Hell und Dunkel im Footer', async () => { await go('dashboard'); const n = await p.locator('.nav-f button').allTextContents(); const l = await p.locator('.nav-f button[aria-label]').evaluateAll((x) => x.map((y) => y.ariaLabel)); return l.join() === 'Dunkel,Hell' && n.length === 2; });
+await t('Footer: Einstellungen zuerst, dann quadratisches Dunkel/Hell', async () => {
+  await go('dashboard');
+  const info = await p.evaluate(() => {
+    const items = [...document.querySelectorAll('.nav-f a, .nav-f button')];
+    return items.map((el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return { tag: el.tagName, label: el.getAttribute('aria-label'), text: el.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), bw: s.borderTopWidth };
+    });
+  });
+  if (info.map((x) => x.label).join() !== 'Einstellungen,Dunkel,Hell') throw new Error(JSON.stringify(info));
+  const [set, dark, light] = info;
+  return set.text === 'Einstellungen' && set.w > dark.w && set.bw !== '0px' && dark.bw !== '0px' && light.bw !== '0px'
+    && Math.abs(dark.w - dark.h) <= 1 && Math.abs(light.w - light.h) <= 1
+    && Math.abs(set.h - dark.h) <= 1 && Math.abs(dark.h - light.h) <= 1;
+});
 await t('Hell und zurück', async () => { await p.click('.nav-f [aria-label=Hell]'); const a = (await ds()).mode; await p.click('.nav-f [aria-label=Dunkel]'); return a === 'light' && (await ds()).mode === 'dark'; });
 await t('Standard ist Nodus und Erika', async () => { const d = await ds(); return d.theme === 'nodus' && d.scheme === 'erika'; });
 await t('Theme und Schema in den Einstellungen', async () => { await go('einstellungen/darstellung'); await p.click('.thc[data-theme=strang]'); await wait(200); await p.click('.smp[data-scheme=blaupause][data-mode=light]'); await wait(300); const d = await ds(); return d.theme === 'strang' && d.scheme === 'blaupause' && d.mode === 'light' && (await p.evaluate(() => getComputedStyle(document.body).fontFamily)).includes('Atkinson'); });

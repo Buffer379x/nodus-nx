@@ -2,6 +2,16 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.4 (19.12.2026)
+
+### Behoben
+- **Fokusfalle im Adressraster (`m` / `Esc`):** Innerhalb des `Adressraster` schließt **`m`** das Raster wieder und setzt den Fokus zurück auf die zugehörige Tabellenzeile (bzw. `#main`); **`Esc`** kehrt bei geschlossenem Detailfenster ebenfalls zurück zur Liste.
+- **Doppelte macvlan-Zeilen auf derselben IP:** Melden Unraid/Docker (z. B. `br0.x`) und UniFi (`LAN`) für denselben Container zwei unterschiedliche MACs auf derselben Adresse, fassen VLAN-Tabellen und Dashboard sie zu einer Zeile zusammen (bevorzugt die spezifische Schnittstelle). Zusätzliche MACs erscheinen als dezentes `+1` mit Tooltip und bleiben im Detailfenster vollständig einsehbar; Konflikte zwischen verschiedenen Einträgen und manuelle Schnittstellen bleiben unangetastet.
+
+### Geändert
+- **Seitenleiste-Fußbereich:** **`Einstellungen`** steht als breiter gerahmter Button mit Icon und Beschriftung links vor den beiden quadratisch gerahmten Schaltern **`Dunkel`** und **`Hell`** in gleicher Höhe; der aktive Zustand ist farblich hervorgehoben.
+- **Vollständige IP in VLAN-Tabellen:** Die Spalte **IP** zeigt auch bei geöffnetem `Adressraster` die komplette IP-Adresse (gedämpftes Präfix, betontes letztes Oktett) wie im Dashboard.
+
 ## 1.1.3 (19.12.2026)
 
 ### Geändert
