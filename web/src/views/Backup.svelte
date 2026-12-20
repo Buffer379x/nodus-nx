@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resource } from '../lib/app.svelte';
+  import { app, resource } from '../lib/app.svelte';
   import { clock, bytes, day, duration, J, jobForm, midnight, moment, monday, DAYS, plan, result, schedule, upcoming } from '../lib/jobs';
   import { plural } from '../lib/format';
   import { row } from '../lib/rows.svelte';
@@ -26,26 +26,42 @@
   }
 </script>
 
-{#snippet acts()}<button class="btn" onclick={() => jobForm()}><Icon name="plus" /><span class="w-m">Job</span></button>{/snippet}
+{#snippet acts()}<button class="btn pri" onclick={() => jobForm()}><Icon name="plus" /><span class="w-m">Job</span></button>{/snippet}
 
 <Page title="Backup-Jobs" icon="calendar-week" crumbs={[['Module']]} {acts}>
   {#if !r.data}<p class="load">{r.error?.message ?? 'Wird geladen …'}</p>
   {:else if !jobs.length}<div class="scroll"><div class="pad"><div class="empty"><p><b>Noch ist kein Job eingetragen.</b> Duplicati lässt sich unter Anbindungen lesen. Alles andere trägst du selbst ein.</p><div class="acts2"><a class="btn pri" href="#/einstellungen/anbindungen"><Icon name="plug" />Duplicati anbinden</a><button class="btn" onclick={() => jobForm()}><Icon name="plus" />Job eintragen</button></div></div></div></div>
   {:else}
-  <div class="scroll">
-    <div class="kv1"><span><b>{plural(jobs.filter((j) => j.present).length, 'Job', 'Jobs')}</b></span><span><i>aus Duplicati</i>{jobs.filter((j) => j.integration && j.present).length}</span><span><i>fehlgeschlagen</i>{#if jobs.some((j) => j.failed)}<b class="dan">{jobs.filter((j) => j.failed).length}</b>{:else}0{/if}</span>{#if coming}<span><i>nächster</i><a class="lnk" href="#/backup/{coming.j.id}">{coming.j.name}</a> {moment(coming.at)}</span>{/if}</div>
-    <div class="mpad">
-      <section class="sec"><div class="h"><h2>Woche</h2><span class="mut">{day(days[0])} bis {day(days[6])}</span><span class="r wk"><button class="tool" onclick={() => week--} aria-label="Woche zurück"><Icon name="chevron-left" /></button><button class="lnk" onclick={() => (week = 0)}>heute</button><button class="tool" onclick={() => week++} aria-label="Woche vor"><Icon name="chevron-right" /></button></span></div>
-        <div class="ox"><table class="week" aria-label="Wochenplan"><colgroup><col style:width="26px" /><col style:width="22ch" />{#each days as d (+d)}<col />{/each}</colgroup>
-          <thead><tr><th class="gut"><span class="sr">Ergebnis</span></th><th>Job</th>{#each days as d, i (+d)}<th class:now={same(d, now)}>{DAYS[i]} {String(d.getDate()).padStart(2, '0')}.</th>{/each}</tr></thead>
-          <tbody>{#each jobs as j (j.id)}{@const s = result(j)}<tr data-row="w-{j.id}" data-href="backup/{j.id}" class:z0={!j.present} use:row><td class="gut"><Glyph name={s[0]} css={s[1]} /><span class="sr">{s[2]}</span></td><td><a href="#/backup/{j.id}" tabindex="-1">{j.name}</a></td>
-            {#each days as d (+d)}<td class:now={same(d, now)}>{#each cell(j, d) as c}<span class="dcell {c.css}" title={c.title}>{#if c.glyph}<Glyph name={c.glyph} css={c.css} />{/if}{c.t}</span>{/each}</td>{/each}</tr>{/each}</tbody></table></div>
-        <div class="key"><span><Glyph name="yes" css="ok" /> gelaufen</span><span><Glyph name="err" css="dan" /> fehlgeschlagen</span><span><Glyph name="unknown" css="mut" /> geplant, nicht beobachtet</span><span class="tx2">Uhrzeit allein: steht noch aus</span></div></section>
-      <section class="sec"><div class="h"><h2>Jobs</h2><span class="mut">Duplicati nennt vom Ziel nur die Art</span></div>
-        <div class="ox"><table class="jobs" aria-label="Jobs"><colgroup><col style:width="20ch" /><col style:width="24ch" /><col style:width="32ch" /><col style:width="14ch" /><col style:width="10ch" /><col style:width="10ch" /><col style:width="15ch" /><col style:width="18ch" /><col style:width="12ch" /></colgroup>
-          <thead><tr><th>Job</th><th>Zeitplan</th><th>Aufbewahrung</th><th>Ziel</th><th class="n">Größe</th><th class="n">Dauer</th><th>Rückspielprobe</th><th>Zweitkopie</th><th>Quelle</th></tr></thead>
-          <tbody>{#each jobs as j (j.id)}<tr data-row="j-{j.id}" data-href="backup/{j.id}" class:z0={!j.present} use:row><td><a href="#/backup/{j.id}" tabindex="-1">{j.name}</a></td><td class="tx2">{schedule(j)}</td><td class="tx2" title={J.keep(j)}>{J.keep(j)}</td><td class="tx2">{J.target(j)}</td><td class="n">{bytes(j.observed?.source_size)}</td><td class="n">{duration(j.observed?.duration)}</td><td>{#if j.manual.restored}{j.manual.restored.split('-').reverse().join('.')}{:else}<span class="warn">noch nie</span>{/if}</td><td class="tx2" title={j.manual.copy}>{j.manual.copy ?? ''}</td><td class={j.integration ? 'tx2' : 'sm'}>{j.integration ?? 'Manuell'}</td></tr>{/each}</tbody></table></div></section>
+    <div class="kv1">
+      <span><b>{plural(jobs.filter((j) => j.present).length, 'Job', 'Jobs')}</b></span>
+      <span><i>aus Duplicati</i>{jobs.filter((j) => j.integration && j.present).length}</span>
+      <span><i>fehlgeschlagen</i>{#if jobs.some((j) => j.failed)}<b class="dan">{jobs.filter((j) => j.failed).length}</b>{:else}0{/if}</span>
+      {#if coming}<span><i>nächster</i><a class="lnk" href="#/backup/{coming.j.id}">{coming.j.name}</a> {moment(coming.at)}</span>{/if}
+      <span class="kv-r wk">
+        <button class="tool" onclick={() => week--} aria-label="Woche zurück" title="Woche zurück"><Icon name="chevron-left" /></button>
+        <span class="tx2">{day(days[0])} bis {day(days[6])}</span>
+        <button class="tool" onclick={() => week++} aria-label="Woche vor" title="Woche vor"><Icon name="chevron-right" /></button>
+        <button class="lnk" onclick={() => (week = 0)}>heute</button>
+      </span>
     </div>
-  </div>
+    <div class="scroll wide-x">
+      <table class="grp-t week" aria-label="Wochenplan">
+        <colgroup><col style:width="26px" /><col style:width="22ch" />{#each days as d (+d)}<col />{/each}</colgroup>
+        <thead><tr><th class="gut"><span class="sr">Ergebnis</span></th><th>Job</th>{#each days as d, i (+d)}<th class:now={same(d, now)}>{DAYS[i]} {String(d.getDate()).padStart(2, '0')}.</th>{/each}</tr></thead>
+        <tbody>
+          <tr class="bk-grp"><td colspan={days.length + 2}>Wochenplan</td></tr>
+          {#each jobs as j (j.id)}{@const s = result(j)}<tr data-row="w-{j.id}" data-href="backup/{j.id}" class:z0={!j.present} use:row><td class="gut"><Glyph name={s[0]} css={s[1]} /><span class="sr">{s[2]}</span></td><td><a href="#/backup/{j.id}" tabindex="-1">{j.name}</a></td>
+            {#each days as d (+d)}<td class:now={same(d, now)}>{#each cell(j, d) as c}<span class="dcell {c.css}" title={c.title}>{#if c.glyph}<Glyph name={c.glyph} css={c.css} />{/if}{c.t}</span>{/each}</td>{/each}</tr>{/each}
+        </tbody>
+      </table>
+      <div class="key bk-key"><span><Glyph name="yes" css="ok" /> gelaufen</span><span><Glyph name="err" css="dan" /> fehlgeschlagen</span><span><Glyph name="unknown" css="mut" /> geplant, nicht beobachtet</span><span class="tx2">Uhrzeit allein: steht noch aus</span></div>
+      <table class="grp-t jobs bk-jobs" aria-label="Jobs">
+        <thead><tr><th>Job</th><th>Zeitplan</th><th>Aufbewahrung</th><th>Ziel</th><th class="n">Größe</th><th class="n">Dauer</th><th>Rückspielprobe</th><th>Zweitkopie</th><th>Quelle</th><th class="n"><span class="sr">Details</span></th></tr></thead>
+        <tbody>
+          <tr class="bk-grp"><td colspan="10">Jobs <span class="mut bk-note">Duplicati nennt vom Ziel nur die Art</span></td></tr>
+          {#each jobs as j (j.id)}<tr data-row="j-{j.id}" data-href="backup/{j.id}" class:z0={!j.present} use:row><td>{j.name}</td><td class="tx2">{schedule(j)}</td><td class="tx2 bk-keep" title={J.keep(j)}>{J.keep(j)}</td><td class="tx2">{J.target(j)}</td><td class="n">{bytes(j.observed?.source_size)}</td><td class="n">{duration(j.observed?.duration)}</td><td>{#if j.manual.restored}{j.manual.restored.split('-').reverse().join('.')}{:else}<span class="warn">noch nie</span>{/if}</td><td class="tx2" title={j.manual.copy}>{j.manual.copy ?? ''}</td><td class={j.integration ? 'tx2' : 'sm'}>{j.integration ?? 'Manuell'}</td><td class="n acts-td"><span class="row-acts"><button class="tool" onclick={() => app.go('backup/' + j.id)} aria-label="Details zu {j.name} öffnen" title="Details öffnen"><Icon name="info-circle" /></button></span></td></tr>{/each}
+        </tbody>
+      </table>
+    </div>
   {/if}
 </Page>

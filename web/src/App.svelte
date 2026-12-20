@@ -21,7 +21,7 @@
     job: () => import('./views/Job.svelte'),
     note: () => import('./views/Note.svelte'),
     pages: () => import('./views/Pages.svelte'),
-    topology: () => import('./views/Topology.svelte'),
+    smartTests: () => import('./views/SmartTests.svelte'),
     settings: () => import('./views/Settings.svelte'),
     review: () => import('./views/Review.svelte'),
     history: () => import('./views/History.svelte'),
@@ -87,7 +87,7 @@
     {:else if parts[0] === 'geraet' && parts[2]}<Lazy load={lazy.group} props={{ host: +parts[1], kind: parts[2] }} />
     {:else if parts[0] === 'backup' && on('backup')}{#if parts[1]}{#key parts[1]}<Lazy load={lazy.job} props={{ id: +parts[1] }} />{/key}{:else}<Lazy load={lazy.backup} props={{}} />{/if}
     {:else if parts[0] === 'datentraeger' && on('disks')}<Lazy load={lazy.group} props={{ host: null, kind: 'disk' }} />
-    {:else if parts[0] === 'topologie' && on('topology')}<Lazy load={lazy.topology} props={{}} />
+    {:else if parts[0] === 'smart-tests' && on('disks')}<Lazy load={lazy.smartTests} props={{}} />
     {:else if parts[0] === 'seiten' && on('pages')}{#if parts[1]}{#key parts[1]}<Lazy load={lazy.note} props={{ id: +parts[1] }} />{/key}{:else}<Lazy load={lazy.pages} props={{}} />{/if}
     {:else if parts[0] === 'pruefen'}<Lazy load={lazy.review} props={{}} />
     {:else if parts[0] === 'verlauf'}<Lazy load={lazy.history} props={{}} />

@@ -95,7 +95,7 @@ export function jobForm(j?: Job) {
       { key: 'keep', label: 'Aufbewahrung', value: m.keep ?? '', placeholder: j?.observed?.keep ?? '' },
       { key: 'target', label: 'Ziel', value: m.target ?? '', placeholder: j?.observed ? J.target({ ...j, manual: {} }) : '' },
       { key: 'copy', label: 'Zweitkopie', value: m.copy ?? '', hint: 'Wo eine weitere Kopie liegt' },
-      { key: 'restored', label: 'Zuletzt zurückgespielt', type: 'date', value: m.restored ?? '' },
+      { key: 'restored', label: 'Zuletzt zurückgespielt', type: 'text', placeholder: 'dd.mm.yyyy', value: m.restored ? m.restored.split('-').reverse().join('.') : '' },
       { key: 'restored_note', label: 'Was dabei geprüft wurde', value: m.restored_note ?? '' },
       { key: 'note', label: 'Notiz', type: 'textarea', value: m.note ?? '' },
     ],

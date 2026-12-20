@@ -370,3 +370,72 @@ async fn disk_fields_and_ack() {
     let e2 = s.inventory().await.unwrap().entity(id).cloned().unwrap();
     assert_eq!(e2.disk_firmware, None);
 }
+
+#[tokio::test]
+async fn smart_tests_crud_and_eu_date() {
+    let (_d, s) = store().await;
+    let disk_id = s.create_entity(input(json!({"set": {"name": "Disk 1", "kind": "disk"}}))).await.unwrap();
+
+    // Ungültiges EU-Datum / falscher Status werden abgelehnt.
+    assert_eq!(
+        field(
+            &s.create_smart_test(SmartTestInput {
+                test_date: "2026-12-20".into(),
+                kind: "SMART Short".into(),
+                note: None,
+                results: vec![],
+            })
+            .await
+            .unwrap_err()
+        ),
+        "test_date"
+    );
+    assert_eq!(
+        field(
+            &s.create_smart_test(SmartTestInput {
+                test_date: "31.02.2026".into(),
+                kind: "SMART Short".into(),
+                note: None,
+                results: vec![],
+            })
+            .await
+            .unwrap_err()
+        ),
+        "test_date"
+    );
+
+    // Anlegen, lesen, bearbeiten, archivieren, wiederherstellen und löschen.
+    let id = s
+        .create_smart_test(SmartTestInput {
+            test_date: "20.12.2026".into(),
+            kind: "SMART Extended".into(),
+            note: Some("Q4".into()),
+            results: vec![SmartResult { entity_id: disk_id, status: "warn".into(), note: Some("1 Sektor".into()) }],
+        })
+        .await
+        .unwrap();
+    let list = s.smart_tests().await.unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!((list[0].test_date.as_str(), list[0].results[0].status.as_str()), ("20.12.2026", "warn"));
+
+    s.update_smart_test(
+        id,
+        SmartTestInput {
+            test_date: "21.12.2026".into(),
+            kind: "SMART Short".into(),
+            note: None,
+            results: vec![SmartResult { entity_id: disk_id, status: "ok".into(), note: None }],
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(s.smart_tests().await.unwrap()[0].test_date, "21.12.2026");
+
+    s.archive_smart_test(id, true).await.unwrap();
+    assert!(s.smart_tests().await.unwrap()[0].archived_at.is_some());
+    s.archive_smart_test(id, false).await.unwrap();
+    assert!(s.smart_tests().await.unwrap()[0].archived_at.is_none());
+
+    s.delete_smart_test(id).await.unwrap();
+    assert!(s.smart_tests().await.unwrap().is_empty());
+}

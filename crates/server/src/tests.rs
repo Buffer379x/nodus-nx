@@ -314,7 +314,8 @@ async fn settings_and_modules() {
         assert_eq!(put(&format!("/api/v1/settings/{k}"), v.clone()).await, 422, "{k} {v}");
     }
     assert_eq!(put("/api/v1/settings/geheim", json!({"a": 1})).await, 422);
-    assert_eq!(put("/api/v1/modules/topology", json!({"enabled": true})).await, 204);
+    assert_eq!(put("/api/v1/modules/disks", json!({"enabled": true})).await, 204);
+    assert_eq!(put("/api/v1/modules/topology", json!({"enabled": true})).await, 404);
     assert_eq!(put("/api/v1/modules/gibtesnicht", json!({"enabled": true})).await, 404);
 }
 

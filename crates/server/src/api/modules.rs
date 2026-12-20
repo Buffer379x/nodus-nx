@@ -1,4 +1,4 @@
-//! Topologie und Seiten.
+//! Seiten und SMART-Tests.
 use super::overview::{entity_ref, module_on};
 use crate::{
     error::{ApiError, ApiResult},
@@ -9,14 +9,61 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use nodus_core::{topology, Inventory};
-use nodus_store::{Page, PageInput};
+use nodus_core::Inventory;
+use nodus_store::{Page, PageInput, SmartTestInput};
+use serde::Deserialize;
 use serde_json::{json, Value};
 
-pub async fn topology(State(app): State<Shared>) -> ApiResult<Json<Value>> {
-    let inv = app.store.inventory().await?;
-    let l: Vec<Value> = topology::links(&inv).iter().filter_map(|l| Some(json!({"entity": entity_ref(&inv, inv.entity(l.id)?), "parent": l.parent, "medium": l.medium, "detail": l.detail}))).collect();
-    Ok(Json(json!(l)))
+/// Für die Navigation: Anzahl aktiver SMART-Tests (nur wenn das Datenträger-Modul an ist).
+pub async fn smart_test_count(app: &Shared) -> ApiResult<usize> {
+    if !module_on(app, "disks").await? {
+        return Ok(0);
+    }
+    Ok(app.store.smart_tests().await?.iter().filter(|t| t.archived_at.is_none()).count())
+}
+
+pub async fn smart_tests(State(app): State<Shared>) -> ApiResult<Json<Value>> {
+    if !module_on(&app, "disks").await? {
+        return Err(ApiError::not_found());
+    }
+    Ok(Json(json!(app.store.smart_tests().await?)))
+}
+
+pub async fn add_smart_test(State(app): State<Shared>, Json(b): Json<SmartTestInput>) -> ApiResult<Json<Value>> {
+    if !module_on(&app, "disks").await? {
+        return Err(ApiError::not_found());
+    }
+    let id = app.store.create_smart_test(b).await?;
+    Ok(Json(json!({ "id": id })))
+}
+
+pub async fn save_smart_test(State(app): State<Shared>, Path(id): Path<i64>, Json(b): Json<SmartTestInput>) -> ApiResult<StatusCode> {
+    if !module_on(&app, "disks").await? {
+        return Err(ApiError::not_found());
+    }
+    app.store.update_smart_test(id, b).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct ArchiveBody {
+    archived: bool,
+}
+
+pub async fn archive_smart_test(State(app): State<Shared>, Path(id): Path<i64>, Json(b): Json<ArchiveBody>) -> ApiResult<StatusCode> {
+    if !module_on(&app, "disks").await? {
+        return Err(ApiError::not_found());
+    }
+    app.store.archive_smart_test(id, b.archived).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn remove_smart_test(State(app): State<Shared>, Path(id): Path<i64>) -> ApiResult<StatusCode> {
+    if !module_on(&app, "disks").await? {
+        return Err(ApiError::not_found());
+    }
+    app.store.delete_smart_test(id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Für andere Bereiche: nur wenn das Modul an ist.

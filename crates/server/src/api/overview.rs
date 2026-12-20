@@ -59,7 +59,7 @@ pub async fn events(State(app): State<Shared>) -> Sse<impl Stream<Item = Result<
 }
 
 /// Optionale Module. `available` heißt: in dieser Version enthalten.
-const MODULES: [(&str, &str); 4] = [("backup", "1.1"), ("disks", "1.1"), ("topology", "1.2"), ("pages", "1.2")];
+const MODULES: [(&str, &str); 3] = [("backup", "1.1"), ("disks", "1.1"), ("pages", "1.2")];
 
 pub fn module_exists(id: &str) -> bool {
     MODULES.iter().any(|m| m.0 == id)
@@ -160,6 +160,7 @@ pub async fn tree(State(app): State<Shared>) -> ApiResult<Json<Value>> {
         "pages": super::modules::visible_pages(&app).await?.iter().map(|p| json!({"id": p.id, "title": p.title})).collect::<Vec<_>>(),
         "jobs_failed": jobs.iter().filter(|j| j.failed()).count(),
         "disks": inv.entities.iter().filter(|e| e.archived_at.is_none() && e.kind == "disk").count(),
+        "smart_tests": super::modules::smart_test_count(&app).await?,
         "entities": inv.entities.iter().filter(|e| e.archived_at.is_none()).count(),
         "archived": inv.entities.iter().filter(|e| e.archived_at.is_some()).count(),
         "review": inv.conflicts().len() + app.store.open_cases().await?.len() + broken(&app).await?.len(),

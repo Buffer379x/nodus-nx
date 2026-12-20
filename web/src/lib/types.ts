@@ -24,6 +24,8 @@ export interface Job {
   observed: { name: string; description: string | null; enabled: boolean; next: number | null; repeat: string | null; days: number[]; keep: string | null; target: string | null; duration: number | null; source_size: number | null; source_files: number | null; target_size: number | null; versions: number | null; error_at: number | null; error: string | null } | null;
 }
 export interface GroupData { host: Ref | null; items: GroupItem[] }
+export interface SmartResult { entity_id: number; status: 'ok' | 'warn' | 'fail' | 'none'; note: string | null }
+export interface SmartTest { id: number; test_date: string; kind: string; note: string | null; created_at: number; archived_at: number | null; results: SmartResult[] }
 /** Wovon der eingeblendete Verlauf handelt. Ohne Angabe vom ganzen Bestand. */
 export interface TrailOf { entity?: number; children?: boolean; text?: string; title?: string }
 export interface Detail {
@@ -50,7 +52,7 @@ export interface Meta {
   categories: Named[]; tags: Named[]; fields: CustomField[]; networks: Network[]; views: View[]; modules: Module[]; settings: Record<string, any>; database: number; version: string;
 }
 export interface Tree {
-  entities: number; archived: number; review: number; jobs: number; jobs_failed: number; disks: number; pages: { id: number; title: string }[]; views: Named[]; hosts: { entity: Ref; container: number; vm: number; disk: number; other: number }[];
+  entities: number; archived: number; review: number; jobs: number; jobs_failed: number; disks: number; smart_tests?: number; pages: { id: number; title: string }[]; views: Named[]; hosts: { entity: Ref; container: number; vm: number; disk: number; other: number }[];
   networks: { id: number; name: string; vlan: number | null; cidr: string; v6: boolean; count: number; conflict: boolean; review?: number }[];
 }
 export interface ConflictInfo { ip: string; network: number; network_name: string; kind: 'current' | 'documented' | 'potential' | 'duplicate'; error: boolean; reason: string; claims: Claim[] }

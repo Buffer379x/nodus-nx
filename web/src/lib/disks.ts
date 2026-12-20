@@ -67,3 +67,17 @@ export const fmtDate = (v: string | null | undefined) => {
   if (!v) return '';
   return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('.') : v;
 };
+
+export const todayEu = () => {
+  const d = new Date();
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+};
+
+export const isEuDate = (v: string) => {
+  const m = v.trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (!m) return false;
+  const d = +m[1], mo = +m[2], y = +m[3];
+  if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1) return false;
+  const test = new Date(y, mo - 1, d);
+  return test.getFullYear() === y && test.getMonth() === mo - 1 && test.getDate() === d;
+};

@@ -1,4 +1,4 @@
-// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.8). Aufruf: node e2e.mjs <url> [ordner für Bilder]
+// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.9). Aufruf: node e2e.mjs <url> [ordner für Bilder]
 // MOCK_HOST: private Adresse, unter der die Instanz diesen Rechner erreicht, etwa das Gateway des Docker-Netzes.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { KEY, mock, state as world } from './mock.mjs';
@@ -18,7 +18,7 @@ const t = async (name, f) => { try { if ((await f()) === false) throw new Error(
 const wait = (ms) => p.waitForTimeout(ms);
 const go = async (r) => { await p.evaluate((r) => { location.hash = '#/' + r; }, r); await wait(250); };
 const main = () => p.textContent('#main');
-const drawer = () => p.locator('.edrawer');
+const drawer = () => p.locator('.edrawer-slot.open .edrawer');
 const drawerOpen = () => p.locator('.edrawer-slot.open').waitFor();
 const drawerClosed = () => p.locator('.edrawer-slot.open').waitFor({ state: 'detached' });
 const field = (l) => p.locator('[role=dialog] label', { hasText: l }).locator('input,select,textarea').first();
@@ -30,7 +30,7 @@ await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
 await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
-await t('Version in der Statusleiste', async () => /v1\.1\.8/.test(await p.textContent('.status .ver')));
+await t('Version in der Statusleiste', async () => /v1\.1\.9/.test(await p.textContent('.status .ver')));
 await t('Leeres Dashboard ohne +Netz', async () => {
   await go('dashboard');
   const txt = await main();
@@ -362,7 +362,9 @@ await t('Disks nur manuell nach Bestätigung', async () => {
   await go('einstellungen/module');
   if ((await p.locator('.disk-cfg').count()) !== 0) throw new Error('Datenträger-Einstellungen sichtbar obwohl Modul aus');
   await p.getByRole('switch', { name: 'Datenträger' }).click();
-  await p.locator('.tn', { hasText: 'Datenträger' }).waitFor();
+  await p.locator('.tn[data-node="disks-grp"]').waitFor();
+  await p.locator('.tn[data-node="m-d"]').waitFor();
+  await p.locator('.tn[data-node="m-st"]').waitFor();
   await p.locator('.disk-cfg').waitFor();
   try {
     // Altersstufen validieren und speichern.
@@ -491,7 +493,7 @@ await t('Docker über Socket-Proxy', async () => {
   await itg('Schuppen').getByRole('button', { name: 'Entfernen' }).click(); await field('Einträge und Werte').selectOption('discard'); await dlg('Entfernen').click(); await gone(); await wait(500);
   return (await api('GET', '/entities?q=' + encodeURIComponent('quelle:docker'))).total === 0;
 });
-await t('Modul ist aus, bis man es einschaltet', async () => { await go('backup'); if (!/Diese Seite gibt es nicht/.test(await main())) throw new Error('Seite da'); await go('einstellungen/module'); await p.getByRole('switch', { name: 'Datenträger' }).click(); await p.locator('.tn', { hasText: 'Datenträger' }).waitFor(); });
+await t('Modul ist aus, bis man es einschaltet', async () => { await go('backup'); if (!/Diese Seite gibt es nicht/.test(await main())) throw new Error('Seite da'); await go('einstellungen/module'); if ((await p.locator('.tn[data-node="disks-grp"]').count()) !== 0) throw new Error('Datenträger-Gruppe sichtbar obwohl aus'); await p.getByRole('switch', { name: 'Datenträger' }).click(); await p.locator('.tn[data-node="disks-grp"]').waitFor(); await p.locator('.tn[data-node="m-st"]').waitFor(); });
 await t('Duplicati: Jobs ohne Geheimnisse', async () => {
   await go('einstellungen/anbindungen'); await p.getByRole('button', { name: 'Duplicati', exact: true }).click(); await field('Adresse').fill(M.url); await field('Passwort der Weboberfläche').fill(KEY); await dlg('Anlegen und prüfen').click(); await gone();
   await itg('Duplicati').getByRole('button', { name: 'Jetzt abgleichen' }).click(); await itg('Duplicati').getByText('2 Datensätze').waitFor({ timeout: 20000 });
@@ -499,7 +501,14 @@ await t('Duplicati: Jobs ohne Geheimnisse', async () => {
   if (j.length !== 2 || /nie-zeigen|ziel\.invalid|mnt\/ziel/.test(x)) throw new Error('verrät ' + j.length);
   return j.find((y) => y.name === 'Dokumente').failed && !j.find((y) => y.name === 'Fotos').failed;
 });
-await t('Wochenplan und Ergebnis', async () => { await go('backup'); await p.locator('table.week tbody tr').first().waitFor(); const x = await main(); return /Fotos/.test(x) && /täglich/.test(x) && /1 Woche täglich/.test(x) && /WebDAV/.test(x) && (await p.locator('table.week .dan').count()) > 0 && (await p.locator('.tn', { hasText: 'Backup-Jobs' }).locator('.dan').count()) === 1; });
+await t('Wochenplan und Ergebnis (flach ohne Boxen, farbiger +Job)', async () => {
+  await go('backup');
+  await p.locator('table.week tbody tr').first().waitFor();
+  const x = await main();
+  const hasPriJob = (await p.locator('.acts .btn.pri', { hasText: 'Job' }).count()) === 1;
+  const boxes = await p.locator('#main section.sec').count();
+  return hasPriJob && boxes === 0 && /Fotos/.test(x) && /täglich/.test(x) && /1 Woche täglich/.test(x) && /WebDAV/.test(x) && (await p.locator('table.week .dan').count()) > 0 && (await p.locator('.tn', { hasText: 'Backup-Jobs' }).locator('.dan').count()) === 1;
+});
 await t('Eigener Job', async () => { await go('backup'); await p.locator('.acts').getByRole('button', { name: 'Job' }).click(); await field('Name').fill('Schlüsselbund'); await field('Uhrzeit').fill('25:00'); await dlg('Anlegen').click(); await p.locator('.dlg .err').waitFor(); await field('Uhrzeit').fill('04:15'); await field('Sonntag').uncheck(); await dlg('Anlegen').click(); await gone(); await p.locator('h1', { hasText: 'Schlüsselbund' }).waitFor(); const x = await main(); if (!/Mo, Di, Mi, Do, Fr, Sa 04:15/.test(x) || !/ohne Rückmeldung/.test(x)) throw new Error(x.slice(0, 300)); await p.locator('.acts').getByRole('button', { name: 'Löschen' }).click(); await dlg('Löschen').click(); await gone(); await wait(300); return (await api('GET', '/jobs')).length === 2; });
 await t('Datenträger über alle Hosts', async () => { await go('datentraeger'); await p.locator('table.grp-t tbody tr').first().waitFor(); const x = await main(); return /Archivplatte/.test(x) && /atlas/.test(x) && (await p.locator('table.grp-t th', { hasText: 'Host' }).count()) === 1; });
 await t('Datenträger manuell anlegen und bearbeiten (feste Disk-Maske, Freitext-Datum, i-Button)', async () => {
@@ -552,7 +561,51 @@ await t('Datenträger manuell anlegen und bearbeiten (feste Disk-Maske, Freitext
   if (id) await api('DELETE', '/entities/' + id);
   return ok;
 });
-await t('Topologie', async () => { await go('einstellungen/module'); await p.getByRole('switch', { name: 'Topologie' }).click(); await p.locator('.tn', { hasText: 'Topologie' }).click(); await p.locator('svg.topo a').first().waitFor(); const a = await p.locator('table[aria-label=Baum] tbody tr').count(); await p.getByRole('button', { name: 'alles', exact: true }).click(); await wait(200); const c = await p.locator('table[aria-label=Baum] tbody tr').count(); if (!(c > a)) throw new Error(a + ' ' + c); await p.locator('svg.topo a[aria-label="atlas"]').click(); await drawerOpen(); await drawer().getByText('atlas').first().waitFor(); await p.keyboard.press('Escape'); await drawerClosed(); return true; });
+await t('SMART Tests (Gruppe, EU-Datum, Bearbeiten, Archivieren, Löschen) und keine Topologie', async () => {
+  await go('topologie');
+  if (!/Diese Seite gibt es nicht/.test(await main())) throw new Error('Topologie noch erreichbar');
+  const treeTxt = await p.textContent('#tree');
+  if (!/SMART Tests/.test(treeTxt) || /Topologie/.test(treeTxt)) throw new Error('Navigation falsch: ' + treeTxt);
+  await go('smart-tests');
+  await p.locator('table.smart-t').waitFor();
+  if ((await p.locator('.acts .btn.pri', { hasText: 'Test' }).count()) !== 1) throw new Error('+Test nicht farbig');
+  await p.locator('.acts .btn.pri', { hasText: 'Test' }).click();
+  await p.getByRole('dialog', { name: 'Neuer SMART Test' }).waitFor();
+  await field('Datum').fill('31.02.2026');
+  await dlg('Anlegen').click();
+  await p.locator('[role=dialog] .err').waitFor();
+  await field('Datum').fill('20.12.2026');
+  await field('Testart').selectOption('SMART Extended');
+  await field('Kommentar zum Lauf').fill('Quartalsprüfung');
+  await dlg('Anlegen').click();
+  await gone();
+  await drawerOpen();
+  if (!/20\.12\.2026/.test(await drawer().textContent())) throw new Error('SMART Test fehlt im Drawer');
+  await drawer().getByRole('button', { name: 'Bearbeiten' }).click();
+  await p.getByRole('dialog', { name: 'SMART Test bearbeiten' }).waitFor();
+  await field('Datum').fill('21.12.2026');
+  await dlg('Speichern').click();
+  await gone();
+  await drawer().getByText('21.12.2026').first().waitFor();
+  await drawer().getByRole('button', { name: 'Archivieren' }).click();
+  await drawer().getByRole('button', { name: 'Wiederherstellen' }).waitFor();
+  await drawer().getByRole('button', { name: 'Wiederherstellen' }).click();
+  await drawer().getByRole('button', { name: 'Archivieren' }).waitFor();
+  await drawer().getByRole('button', { name: 'Löschen' }).click();
+  await dlg('Endgültig löschen').click();
+  await gone();
+  await drawerClosed();
+  // Ein Test bleibt für den Screenshot stehen.
+  await p.locator('.acts .btn.pri', { hasText: 'Test' }).click();
+  await field('Datum').fill('15.12.2026');
+  await field('Testart').selectOption('SMART Extended');
+  await dlg('Anlegen').click();
+  await gone();
+  await drawerOpen();
+  await p.keyboard.press('Escape');
+  await drawerClosed();
+  return /15\.12\.2026/.test(await main());
+});
 await t('Seite schreiben, verlinken, abhaken', async () => {
   await go('einstellungen/module'); await p.getByRole('switch', { name: 'Seiten' }).click(); await p.locator('.tn', { hasText: 'Seiten' }).waitFor(); await go('seiten'); await p.getByRole('button', { name: 'Seite anlegen' }).click(); await field('Titel').fill('Neustart'); await dlg('Anlegen').click(); await gone();
   const area = p.getByLabel('Text in Markdown'); await area.fill('# Reihenfolge\n\n- [ ] Strom\n- [ ] Netz\n\n<b onclick=x>roh</b> [böse](javascript:alert(1))\n\n| Was | Wo |\n|---|---|\n| Schalter | Keller |\n\nSiehe '); await area.press('Control+End'); await p.getByRole('button', { name: 'Gerät' }).click(); await field('Gerät').fill('atlas'); await dlg('Einfügen').click(); await gone(); await p.locator('.pge-p a', { hasText: 'atlas' }).waitFor();
@@ -606,7 +659,7 @@ await t('Fokus bleibt im Dialog', async () => { await p.keyboard.press('?'); awa
 
 // Breiten, Themes, Schemata, Helligkeit
 const ids = await p.evaluate(async () => { const m = await (await fetch('/api/v1/meta')).json(), j = await (await fetch('/api/v1/jobs')).json(); const g = await (await fetch('/api/v1/pages')).json(); return { page: g[0].id, job: j.find((x) => x.name === 'Fotos').id, iot: m.networks.find((n) => n.name === 'IoT').id, v6: m.networks.find((n) => n.name === 'Heim v6').id, g: m.networks.find((n) => n.name === 'Gäste').id }; });
-const routes = { dashboard: 'dashboard', netz: 'netz/' + ids.iot + '?ip=10.77.33.20', netz22: 'netz/' + ids.g, v6: 'netz/' + ids.v6, backup: 'backup', job: 'backup/' + ids.job, datentraeger: 'datentraeger', topologie: 'topologie', seiten: 'seiten', seite: 'seiten/' + ids.page, pruefen: 'pruefen', verlauf: 'verlauf', allgemein: 'einstellungen/allgemein', darstellung: 'einstellungen/darstellung', vlans: 'einstellungen/vlans', felder: 'einstellungen/felder', module: 'einstellungen/module', sicherung: 'einstellungen/sicherung', sicherheit: 'einstellungen/sicherheit' };
+const routes = { dashboard: 'dashboard', netz: 'netz/' + ids.iot + '?ip=10.77.33.20', netz22: 'netz/' + ids.g, v6: 'netz/' + ids.v6, backup: 'backup', job: 'backup/' + ids.job, datentraeger: 'datentraeger', smarttests: 'smart-tests', seiten: 'seiten', seite: 'seiten/' + ids.page, pruefen: 'pruefen', verlauf: 'verlauf', allgemein: 'einstellungen/allgemein', darstellung: 'einstellungen/darstellung', vlans: 'einstellungen/vlans', felder: 'einstellungen/felder', module: 'einstellungen/module', sicherung: 'einstellungen/sicherung', sicherheit: 'einstellungen/sicherheit' };
 for (const theme of ['nodus', 'strang']) for (const scheme of ['erika', 'blaupause']) for (const mode of ['dark', 'light']) {
   const reduced = scheme === 'blaupause' || mode === 'light';
   await go('einstellungen/darstellung'); await p.setViewportSize({ width: 1440, height: 900 });

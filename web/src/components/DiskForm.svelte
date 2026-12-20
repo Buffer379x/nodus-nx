@@ -173,12 +173,12 @@
           <legend>Daten &amp; Kommentar</legend>
           <label class="df-f">
             <span>Herstellungsdatum</span>
-            <input class="inp" type="text" bind:value={v.disk_made} placeholder="z. B. 15.05.2023, 2023-05-15 oder 2023" spellcheck="false" aria-invalid={!!errOf('disk_made')} />
+            <input class="inp" type="text" bind:value={v.disk_made} placeholder="dd.mm.yyyy (z. B. 15.05.2023 oder 2023)" spellcheck="false" aria-invalid={!!errOf('disk_made')} />
             {#if errOf('disk_made')}<small class="err">{errOf('disk_made')}</small>{/if}
           </label>
           <label class="df-f">
             <span>Kaufdatum</span>
-            <input class="inp" type="text" bind:value={v.disk_bought} placeholder="z. B. 15.06.2024, 2024-06-15 oder 06/2024" spellcheck="false" aria-invalid={!!errOf('disk_bought')} />
+            <input class="inp" type="text" bind:value={v.disk_bought} placeholder="dd.mm.yyyy (z. B. 15.06.2024 oder ca. 2021)" spellcheck="false" aria-invalid={!!errOf('disk_bought')} />
             {#if errOf('disk_bought')}<small class="err">{errOf('disk_bought')}</small>{/if}
           </label>
           <label class="df-f df-span2">

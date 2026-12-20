@@ -2,6 +2,18 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.9 (20.12.2026)
+
+### Hinzugefügt
+- **Neue Navigationsgruppe „Datenträger“ und Seite „SMART Tests“:** Ist das Modul *Datenträger* aktiv, zeigt die Seitenleiste eine eigene Gruppe **Datenträger** mit den Unterseiten **Datenträger** (verschoben aus *Module*) und **SMART Tests**. Die Matrix-Tabelle zeigt alle Disks als Spalten mit festen Kopfzeilen (`Typ`, `Bezeichnung`, `Größe`, farbigem `Alter`) und je dokumentiertem Testlauf (`+ Test`) Datum (`dd.mm.yyyy`), Testart, Ergebnis (`OK`, `Warnung`, `Fehler`, `–`) und optionalem Kommentar. Über das **`i`**-Symbol öffnen sich Details mit **Bearbeiten**, **Archivieren / Wiederherstellen** und **Löschen** (Migration `0010_smart_tests.sql`).
+
+### Geändert
+- **Seite „Backup-Jobs“:** Die beiden Boxen (`.sec`) entfallen; *Wochenplan* und *Jobs* werden wie bei *VLAN* und *Datenträger* als flache Tabellen über die volle Breite dargestellt. Der Button **`+ Job`** ist jetzt farbig (`btn pri`).
+- **EU-Datumsformat `dd.mm.yyyy`:** Im SMART-Test-Dialog, in den Platzhaltern für Datenträger sowie im Feld *Zuletzt zurückgespielt* von Backup-Jobs wird `dd.mm.yyyy` verwendet (das Backend nimmt für Backup-Jobs `dd.mm.yyyy` und weiterhin ISO `JJJJ-MM-TT` entgegen).
+
+### Entfernt
+- **Modul „Topologie“:** Seite, Route (`/topology`), Navigation, Paletteneintrag, Modulschalter und ungenutztes Icon entfernt.
+
 ## 1.1.8 (20.12.2026)
 
 ### Geändert

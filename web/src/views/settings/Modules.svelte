@@ -5,8 +5,8 @@
   import Switch from '../../components/Switch.svelte';
   import DiskSettings from './DiskSettings.svelte';
   const T: Record<string, [string, string, string]> = {
-    backup: ['Backup-Jobs', 'calendar-week', 'Wochenplan und Ergebnisse aus Duplicati, dazu eigene Jobs.'], disks: ['Datenträger', 'database', 'Alle Disks mit Host, Größe, Alter und SMART in einer Liste.'],
-    topology: ['Topologie', 'topology-star-3', 'Uplinks vom Gateway bis zum Container.'], pages: ['Seiten', 'note', 'Anleitungen und Notizen neben den Geräten.'],
+    backup: ['Backup-Jobs', 'calendar-week', 'Wochenplan und Ergebnisse aus Duplicati, dazu eigene Jobs.'], disks: ['Datenträger', 'database', 'Alle Disks mit Host, Größe, Alter und SMART Tests in einer Liste.'],
+    pages: ['Seiten', 'note', 'Anleitungen und Notizen neben den Geräten.'],
   };
   const toggle = (id: string, v: boolean) => app.run(async () => { await put('/modules/' + id, { enabled: v }); await app.refresh(); });
 </script>

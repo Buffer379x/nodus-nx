@@ -13,6 +13,7 @@ mod merge;
 mod misc;
 mod network;
 mod pages;
+mod smart;
 mod sync;
 mod vault;
 
@@ -24,6 +25,7 @@ pub use history::{Change, ChangeQuery};
 pub use integration::{backoff, Failure, Integration, IntegrationInput, RunResult, SyncRun};
 pub use jobs::{BackupJob, BackupJobInput, BackupRun};
 pub use pages::{Page, PageInput};
+pub use smart::{parse_eu_date, SmartResult, SmartTest, SmartTestInput};
 pub use sync::{Case, Counts, TIDY_MS};
 pub use vault::Vault;
 pub use merge::{Clash, LinkInfo};

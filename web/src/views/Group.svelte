@@ -106,7 +106,7 @@
 {#if !g || r.error?.status === 404}
   <Missing what="Diesen Host gibt es nicht mehr." />
 {:else if r.data}
-  <Page title={host === null ? 'Datenträger' : g.many} icon={g.icon} crumbs={r.data.host ? [['Hosts'], [r.data.host.name]] : [['Module']]} {acts} trail={r.data.host ? { entity: r.data.host.id, children: true, title: r.data.host.name } : null}>
+  <Page title={host === null ? 'Datenträger' : g.many} icon={g.icon} crumbs={r.data.host ? [['Hosts'], [r.data.host.name]] : [['Datenträger']]} {acts} trail={r.data.host ? { entity: r.data.host.id, children: true, title: r.data.host.name } : null}>
     <div class="kv1">
       <span><b>{plural(r.data.items.length, g.one, g.many)}</b>{#if r.data.host}{' auf '}<button class="lnk" onclick={() => app.openEntity(host!)}>{r.data.host.name}</button>{/if}</span>
       {#if kind === 'disk'}

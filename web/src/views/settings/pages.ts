@@ -4,7 +4,7 @@ export const SETTINGS = [
   { id: 'vlans', name: 'VLANs', icon: 'grid-dots', words: 'vlans netze adressbereiche subnetz gateway dhcp' },
   { id: 'felder', name: 'Tags', icon: 'tag', words: 'tags farben beschriftungen' },
   { id: 'anbindungen', name: 'Anbindungen', icon: 'plug', words: 'unraid unifi docker api integration abgleich schlüssel synchronisieren' },
-  { id: 'module', name: 'Module', icon: 'puzzle', words: 'aktivieren deaktivieren datenträger backup topologie seiten' },
+  { id: 'module', name: 'Module', icon: 'puzzle', words: 'aktivieren deaktivieren datenträger backup seiten smart' },
   { id: 'export', name: 'Export', icon: 'download', words: 'excel xlsx csv json ausgeben herunterladen' },
   { id: 'sicherung', name: 'Sicherung', icon: 'database', words: 'backup wiederherstellen aufbewahrung' },
   { id: 'sicherheit', name: 'Sicherheit', icon: 'shield-lock', words: 'passwort sitzungen abmelden' },

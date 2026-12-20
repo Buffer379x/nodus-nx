@@ -71,15 +71,23 @@ fn manual(input: Map<String, Value>, own: bool) -> Result<Map<String, Value>> {
                     return bad("Eine Angabe ist zu lang.");
                 }
                 let part = |a: usize, b: usize| t.get(a..b).and_then(|x| x.parse::<i64>().ok());
+                let mut val = t.to_string();
                 let ok = match k.as_str() {
                     "time" => t.len() == 5 && t.as_bytes()[2] == b':' && part(0, 2).is_some_and(|h| h < 24) && part(3, 5).is_some_and(|m| m < 60),
-                    "restored" => t.len() == 10 && time::parse(&format!("{t}T00:00:00Z")).is_some(),
+                    "restored" => {
+                        if let Some((y, m, d)) = crate::smart::parse_eu_date(&t) {
+                            val = format!("{y:04}-{m:02}-{d:02}");
+                            true
+                        } else {
+                            t.len() == 10 && time::parse(&format!("{t}T00:00:00Z")).is_some()
+                        }
+                    }
                     _ => true,
                 };
                 if !ok {
                     return Err(Error::invalid(if k == "time" { "time" } else { "restored" }, "Bitte prüfen."));
                 }
-                out.insert(k, t.into());
+                out.insert(k, val.into());
             }
             "days" => {
                 let Some(l) = v.as_array() else { return bad("Unbekannte Angabe.") };

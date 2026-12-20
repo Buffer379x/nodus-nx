@@ -24,8 +24,9 @@
   });
   const views: Item[] = [
     ['Dashboard', 'list-details', 'dashboard', 'g d', 'übersicht statusbericht alle netze'], ['Prüfen', 'git-compare', 'pruefen', 'g p', 'konflikte'], ['Verlauf', 'history', 'verlauf', 'g v', 'änderungen log'],
-    ...(app.module('backup') ? [['Backup-Jobs', 'calendar-week', 'backup', '', 'duplicati sicherung woche']] : []), ...(app.module('disks') ? [['Datenträger', 'database', 'datentraeger', '', 'disks platten smart alter']] : []),
-    ...(app.module('topology') ? [['Topologie', 'topology-star-3', 'topologie', '', 'uplink netzplan baum']] : []), ...(app.module('pages') ? [['Seiten', 'note', 'seiten', '', 'notizen anleitungen markdown']] : []),
+    ...(app.module('backup') ? [['Backup-Jobs', 'calendar-week', 'backup', '', 'duplicati sicherung woche']] : []),
+    ...(app.module('disks') ? [['Datenträger', 'database', 'datentraeger', '', 'disks platten alter'], ['SMART Tests', 'square-check', 'smart-tests', '', 'smart test disk prüfung']] : []),
+    ...(app.module('pages') ? [['Seiten', 'note', 'seiten', '', 'notizen anleitungen markdown']] : []),
     ...SETTINGS.map((s) => [`Einstellungen: ${s.name}`, s.icon, 'einstellungen/' + s.id, '', s.words]),
   ].map(([t, i, p, s, h]) => ({ g: 'Ansichten', t, i, s, run: go(p), hay: `${t} ${h}`.toLowerCase() }));
   const actions: Item[] = ([

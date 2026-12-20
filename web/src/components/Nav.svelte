@@ -7,7 +7,7 @@
   import Icon from './Icon.svelte';
 
   interface Node { id: string; label: string; icon?: string; pre?: string; href?: string; ct?: number; mark?: string; children?: Node[] }
-  const open = new SvelteSet<string>(['ansichten', 'netze', 'module']);
+  const open = new SvelteSet<string>(['ansichten', 'netze', 'disks-grp', 'module']);
   let current = $state('');
   let treeEl: HTMLElement;
 
@@ -27,10 +27,12 @@
         ct: n.review || undefined,
         mark: n.conflict ? 'err' : undefined,
       })) },
+      ...(app.module('disks') ? [{ id: 'disks-grp', label: 'Datenträger', children: [
+        { id: 'm-d', label: 'Datenträger', icon: 'database', href: 'datentraeger', ct: t.disks },
+        { id: 'm-st', label: 'SMART Tests', icon: 'square-check', href: 'smart-tests', ct: t.smart_tests ?? 0 },
+      ] }] : []),
       { id: 'module', label: 'Module', children: [
         ...(app.module('backup') ? [{ id: 'm-b', label: 'Backup-Jobs', icon: 'calendar-week', href: 'backup', ct: t.jobs, mark: t.jobs_failed ? 'err' : undefined }] : []),
-        ...(app.module('disks') ? [{ id: 'm-d', label: 'Datenträger', icon: 'database', href: 'datentraeger', ct: t.disks }] : []),
-        ...(app.module('topology') ? [{ id: 'm-t', label: 'Topologie', icon: 'topology-star-3', href: 'topologie' }] : []),
         ...(app.module('pages') ? [{ id: 'm-p', label: 'Seiten', icon: 'note', href: 'seiten', ct: t.pages.length, children: t.pages.map((p) => ({ id: 'p-' + p.id, label: p.title, icon: 'note', href: 'seiten/' + p.id })) }] : []),
       ] },
     ].filter((r) => r.children.length) as Node[];
