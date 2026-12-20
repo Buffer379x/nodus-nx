@@ -3,7 +3,8 @@
   import { app, type EntitySpec, type FormField } from '../lib/app.svelte';
   import { ApiError, get, patch, post } from '../lib/api';
   import { ASSIGN, FIELD, MEDIUM, SCOPE } from '../lib/format';
-  import type { Detail, Ref } from '../lib/types';
+  import type { Detail, FieldInfo, Ref } from '../lib/types';
+  import DiffChoices from './DiffChoices.svelte';
   import Field from './Field.svelte';
   import Icon from './Icon.svelte';
   import Layer from './Layer.svelte';
@@ -11,11 +12,11 @@
   let { spec }: { spec: EntitySpec } = $props();
   interface Adr { id?: number; ip: string; assignment: string; scope: string; network: string }
   interface If { id?: number; name: string; mac: string; medium: string; uplink: string; uplink_detail: string; addresses: Adr[] }
-  const KEYS = ['name', 'kind', 'category', 'hostname', 'host', 'location', 'vendor', 'model', 'os', 'url', 'image', 'netmode', 'ports', 'description'];
+  const KEYS = ['name', 'kind', 'hostname', 'host', 'location', 'vendor', 'model', 'os', 'url', 'image', 'netmode', 'ports', 'description'];
   const meta = app.meta!;
   let v = $state<Record<string, string>>(Object.fromEntries(KEYS.map((k) => [k, ''])));
-  let tags = $state(''), custom = $state<Record<string, any>>({}), ifs = $state<If[]>([]), observed = $state(0);
-  let before = $state.raw<Record<string, string>>({}), beforeCustom: Record<string, string> = {}, beforeIfs = '', beforeTags = '';
+  let tags = $state(''), ifs = $state<If[]>([]), observed = $state(0), fieldList = $state.raw<FieldInfo[]>([]);
+  let before = $state.raw<Record<string, string>>({}), beforeIfs = '', beforeTags = '';
   let refs = $state.raw<Ref[]>([]), ready = $state(false), busy = $state(false), form = $state<HTMLElement>(), error = $state<ApiError | null>(null);
   const close = () => (app.entityForm = null);
   const adr = (ip = ''): Adr => ({ ip, assignment: 'unknown', scope: 'lan', network: '' });
@@ -27,10 +28,9 @@
       if (spec.id) {
         const d = await get<Detail>('/entities/' + spec.id), e = d.entity;
         for (const k of KEYS) v[k] = String((e as any)[k] ?? '');
-        v.category = meta.categories.find((c) => c.id === e.category)?.name ?? '';
         v.host = e.host ? String(e.host) : '';
         tags = e.tags.map((t) => meta.tags.find((x) => x.id === t)?.name).filter(Boolean).join(', ');
-        for (const f of meta.fields) custom[f.id] = e.custom[f.id] ?? '';
+        fieldList = d.fields;
         observed = e.interfaces.filter((i) => i.origin !== 'manual').length;
         ifs = d.documented.map((i) => ({ id: i.id, name: i.name ?? '', mac: i.mac ?? '', medium: i.medium, uplink: i.uplink ? String(i.uplink) : '', uplink_detail: i.uplink_detail ?? '', addresses: i.addresses.map((a) => ({ id: a.id, ip: a.ip, assignment: a.assignment, scope: a.scope, network: a.network_auto ? '' : String(a.network ?? '') })) }));
         const l = await all;
@@ -40,10 +40,10 @@
         refs = await all;
         v.kind = spec.preset?.kind ?? 'unknown';
         v.host = spec.preset?.host ? String(spec.preset.host) : '';
-        for (const f of meta.fields) custom[f.id] = '';
+        fieldList = [];
         ifs = [{ name: '', mac: '', medium: 'lan', uplink: '', uplink_detail: '', addresses: [adr(spec.preset?.ip)] }];
       }
-      before = { ...v }; beforeCustom = { ...custom }; beforeIfs = JSON.stringify(ifs); beforeTags = tags;
+      before = { ...v }; beforeIfs = JSON.stringify(ifs); beforeTags = tags;
       ready = true;
       await tick();
       form?.querySelector<HTMLElement>('.dl input')?.focus();
@@ -56,7 +56,6 @@
   const others = $derived(refs.filter((r) => r.id !== spec.id));
   const fields = $derived<FormField[]>([
     { ...list('name'), required: true }, { ...list('kind'), type: 'select', options: meta.kinds.map((k) => [k.id, k.name]) },
-    { ...list('category'), list: meta.categories.map((c) => c.name), hint: 'Neue Namen werden angelegt' },
     ...(!isDisk || v.hostname ? [list('hostname')] : []),
     { key: 'host', label: isDisk ? 'Eingebaut in' : FIELD.host, type: 'select', options: [['', 'eigenständig'], ...others.map((r): [string, string] => [String(r.id), r.name])] },
     list('location'), list('vendor'), list('model'),
@@ -64,7 +63,6 @@
     ...(!isDisk || v.url ? [{ ...list('url'), placeholder: 'http://' }] : []),
     ...(guest || v.image || v.netmode || v.ports ? [list('image'), list('netmode'), list('ports')] : []),
   ]);
-  const cfs = $derived<FormField[]>(meta.fields.map((f) => ({ key: String(f.id), label: f.name, type: f.type === 'select' || f.type === 'bool' ? 'select' : f.type === 'date' ? 'date' : 'text', options: f.type === 'bool' ? [['', ''], ['ja', 'ja'], ['nein', 'nein']] : [['', ''], ...f.options.map((o): [string, string] => [o, o])] })));
   const ifErr = $derived(error && ['mac', 'ip', 'interfaces'].includes(error.field ?? '') ? error.message : '');
   const known = $derived(new Set([...fields.map((f) => f.key), 'description', 'mac', 'ip', 'interfaces']));
 
@@ -77,8 +75,6 @@
     if (!spec.id && !set.kind) set.kind = v.kind;
     const body: Record<string, any> = { set };
     if (tags !== beforeTags || !spec.id) body.tags = tags.split(',').map((t) => t.trim()).filter(Boolean);
-    const c = Object.fromEntries(Object.entries(custom).filter(([k, x]) => x !== beforeCustom[k]).map(([k, x]) => [k, x || null]));
-    if (Object.keys(c).length) body.custom = c;
     if (JSON.stringify(ifs) !== beforeIfs || !spec.id) body.interfaces = ifs.map((i) => ({ ...i, uplink: i.uplink ? +i.uplink : null, addresses: i.addresses.filter((a) => a.ip.trim()).map((a) => ({ ...a, network: a.network ? +a.network : null })) })).filter((i) => i.id || i.addresses.length || i.mac || i.name || i.uplink || i.uplink_detail);
     try {
       if (spec.id) { await patch('/entities/' + spec.id, body); app.say(`${v.name} gespeichert`); } else { const r = await post<{ id: number }>('/entities', body); app.say(`${v.name} angelegt`); app.openEntity(r.id); }
@@ -93,12 +89,14 @@
     <div class="q"><b class="cut">{spec.id ? `${before.name ?? ''} bearbeiten` : (isDisk ? 'Neuer Datenträger' : 'Neuer Eintrag')}</b><button type="button" class="tool" onclick={close} aria-label="Schließen"><Icon name="x" /></button></div>
     <div class="dl">
       {#if ready}
+        {#if spec.id && fieldList.length}
+          <DiffChoices entityId={spec.id} fields={fieldList} onResolved={async () => { const d = await get<Detail>('/entities/' + spec.id); fieldList = d.fields; for (const k of KEYS) v[k] = String((d.entity as any)[k] ?? ''); v.host = d.entity.host ? String(d.entity.host) : ''; before = { ...v }; }} />
+        {/if}
         <div class="g2">
           {#each fields as f (f.key)}<Field {f} bind:value={v[f.key]} error={error?.field === f.key ? error.message : ''} />{/each}
           <Field f={{ key: 'tags', label: 'Tags', hint: 'Mit Komma getrennt' }} bind:value={tags} />
           <Field f={{ key: 'description', label: 'Beschreibung', type: 'textarea', full: true }} bind:value={v.description} error={error?.field === 'description' ? error.message : ''} />
         </div>
-        {#if cfs.length}<fieldset><legend>Eigene Felder</legend><div class="g2">{#each cfs as f (f.key)}<Field {f} bind:value={custom[f.key]} />{/each}</div></fieldset>{/if}
         <fieldset><legend>Schnittstellen und Adressen</legend>
           {#if observed}<p class="mut">{observed} beobachtete Schnittstellen kommen aus den Quellen und sind hier nicht änderbar.</p>{/if}
           {#each ifs as i, n}

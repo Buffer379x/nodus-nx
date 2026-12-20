@@ -1,12 +1,11 @@
 <script lang="ts">
   import { app } from '../../lib/app.svelte';
   import { del, post, put } from '../../lib/api';
-  import { PALETTE, plural } from '../../lib/format';
-  import type { CustomField, Named } from '../../lib/types';
+  import { PALETTE } from '../../lib/format';
+  import type { Named } from '../../lib/types';
   import Icon from '../../components/Icon.svelte';
 
   const m = $derived(app.meta!);
-  const TYPES: [string, string][] = [['text', 'Text'], ['number', 'Zahl'], ['date', 'Datum'], ['url', 'Adresse (URL)'], ['bool', 'ja oder nein'], ['select', 'Auswahl']];
 
   const tagForm = (t?: Named) =>
     (app.form = {
@@ -28,39 +27,10 @@
   const dropTag = (t: Named) =>
     app.confirm(
       'Tag löschen',
-      `„${t.name}“ wird bei ${plural(t.count, 'Eintrag', 'Einträgen')} entfernt. Die Einträge bleiben erhalten.`,
+      `„${t.name}“ wird bei ${t.count} ${t.count === 1 ? 'Eintrag' : 'Einträgen'} entfernt. Die Einträge bleiben erhalten.`,
       'Löschen',
       () => del(`/labels/tags/${t.id}`),
     );
-
-  const catForm = (x?: Named) =>
-    (app.form = {
-      title: x ? 'Kategorie umbenennen' : 'Neue Kategorie',
-      fields: [{ key: 'name', label: 'Name', value: x?.name, required: true }],
-      ok: 'Speichern',
-      submit: (v) => (x ? put(`/labels/categories/${x.id}`, v) : post('/labels/categories', v)),
-    });
-
-  const dropCat = (x: Named) =>
-    app.confirm('Kategorie löschen', `„${x.name}“ wird bei ${plural(x.count, 'Eintrag', 'Einträgen')} entfernt. Die Einträge bleiben.`, 'Löschen', () => del(`/labels/categories/${x.id}`));
-
-  const field = (f?: CustomField) =>
-    (app.form = {
-      title: f ? 'Feld ändern' : 'Neues Feld',
-      fields: [
-        { key: 'name', label: 'Name', value: f?.name, required: true },
-        { key: 'type', label: 'Art', type: 'select', options: TYPES, value: f?.type ?? 'text', disabled: !!f },
-        { key: 'options', label: 'Werte der Auswahl', value: f?.options.join(', ') ?? '', hint: 'Nur bei Auswahl, mit Komma getrennt' },
-      ],
-      ok: 'Speichern',
-      submit: (v) => {
-        const b = { name: v.name, type: v.type, options: v.options.split(',').map((s: string) => s.trim()).filter(Boolean) };
-        return f ? put('/fields/' + f.id, b) : post('/fields', b);
-      },
-    });
-
-  const dropField = (f: CustomField) =>
-    app.confirm('Feld löschen', `„${f.name}“ wird mit den Werten von ${plural(f.count, 'Eintrag', 'Einträgen')} gelöscht.`, 'Löschen', () => del('/fields/' + f.id));
 </script>
 
 <section class="sec">
@@ -92,47 +62,4 @@
   {:else}
     <p class="set-n mut">Noch keine Tags angelegt.</p>
   {/if}
-</section>
-
-<section class="sec">
-  <div class="h">
-    <h2>Kategorien</h2>
-    <span class="mut">{m.categories.length}</span>
-    <button class="r btn pri" onclick={() => catForm()}><Icon name="plus" />Hinzufügen</button>
-  </div>
-  {#each m.categories as x (x.id)}
-    <div class="or">
-      <div><b>{x.name}</b></div>
-      <div class="oc">
-        <span class="mut">{plural(x.count, 'Eintrag', 'Einträge')}</span>
-        <button class="tool" onclick={() => catForm(x)} aria-label="{x.name} umbenennen" title="Umbenennen"><Icon name="pencil" /></button>
-        <button class="tool" onclick={() => dropCat(x)} aria-label="{x.name} löschen" title="Löschen"><Icon name="trash" /></button>
-      </div>
-    </div>
-  {:else}
-    <p class="set-n mut">Noch keine. Sie entstehen auch beim Bearbeiten eines Eintrags.</p>
-  {/each}
-</section>
-
-<section class="sec">
-  <div class="h">
-    <h2>Eigene Felder</h2>
-    <span class="mut">{m.fields.length}</span>
-    <button class="r btn pri" onclick={() => field()}><Icon name="plus" />Hinzufügen</button>
-  </div>
-  {#each m.fields as f (f.id)}
-    <div class="or">
-      <div>
-        <b>{f.name}</b>
-        <p>{TYPES.find((t) => t[0] === f.type)?.[1]}{f.options.length ? ': ' + f.options.join(', ') : ''}</p>
-      </div>
-      <div class="oc">
-        <span class="mut">{plural(f.count, 'Wert', 'Werte')}</span>
-        <button class="tool" onclick={() => field(f)} aria-label="{f.name} ändern" title="Ändern"><Icon name="pencil" /></button>
-        <button class="tool" onclick={() => dropField(f)} aria-label="{f.name} löschen" title="Löschen"><Icon name="trash" /></button>
-      </div>
-    </div>
-  {:else}
-    <p class="set-n mut">Noch keine. Zum Beispiel Kaufdatum oder Garantie.</p>
-  {/each}
 </section>

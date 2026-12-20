@@ -77,7 +77,9 @@ pub async fn inventory(c: &mut SqliteConnection) -> Result<Inventory> {
 
     let entities = sqlx::query(
         "SELECT id, kind, name, category_id, host_id, hostname, vendor, model, os, location, description, url, image, netmode, ports, \
-         status, first_seen, last_seen, created_at, archived_at FROM entity WHERE merged_into IS NULL ORDER BY id",
+         status, first_seen, last_seen, created_at, archived_at, \
+         bay, disk_media, disk_size, disk_rpm, disk_cache, disk_interface, disk_serial, disk_firmware, disk_fw_update, disk_made, disk_bought \
+         FROM entity WHERE merged_into IS NULL ORDER BY id",
     )
     .fetch_all(&mut *c)
     .await?
@@ -111,6 +113,17 @@ pub async fn inventory(c: &mut SqliteConnection) -> Result<Inventory> {
             image: r.get(12),
             netmode: r.get(13),
             ports: r.get(14),
+            bay: r.get(20),
+            disk_media: r.get(21),
+            disk_size: r.get(22),
+            disk_rpm: r.get(23),
+            disk_cache: r.get(24),
+            disk_interface: r.get(25),
+            disk_serial: r.get(26),
+            disk_firmware: r.get(27),
+            disk_fw_update: r.get(28),
+            disk_made: r.get(29),
+            disk_bought: r.get(30),
             status,
             first_seen: r.get(16),
             last_seen: r.get(17),

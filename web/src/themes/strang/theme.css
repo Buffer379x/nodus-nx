@@ -33,6 +33,7 @@
   .fbar { background: var(--page); padding: 10px 16px; border-bottom-color: var(--line); } .fx { height: 30px; background: var(--panel); border-radius: var(--r); } .fx-m, .fx-in { line-height: 28px; }
   .dev { gap: 12px; padding: 14px 16px 32px; } .dev > * { display: grid; gap: 12px; align-content: start; border: 0 !important; } .blk { padding: 0 0 10px; } .blk > .h { height: 40px; line-height: 40px; border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-left: 14px; } .blk + .blk { border-top: 1px solid var(--line); }
   .kv1 { padding: 10px 16px; background: var(--page); }
+  .grp-t th, .grp-t td:first-child, .grp-t th:first-child { background: var(--page); }
   .insp { background: var(--page); } .insp .hd { height: 46px; padding-left: 16px; } .insp .bd { padding: 10px 16px; }
   .netz .lst, .lst th { background: var(--panel); }
   .cell { border-radius: 3px; }

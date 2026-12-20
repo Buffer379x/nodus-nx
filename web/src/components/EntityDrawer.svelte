@@ -3,7 +3,9 @@
   import { ApiError, del, get, patch } from '../lib/api';
   import { rangeForm } from '../lib/forms';
   import { ASSIGN, CELL, extra, EXTRA, FIELD, KIND_ICON, MEDIUM, SCOPE, SOURCE, SRC, when } from '../lib/format';
+  import { ageText, fmtDate, yearsOf } from '../lib/disks';
   import type { Detail } from '../lib/types';
+  import DiffChoices from './DiffChoices.svelte';
   import Icon from './Icon.svelte';
   import Ip from './Ip.svelte';
   import Status from './Status.svelte';
@@ -41,12 +43,8 @@
   const from = (k: string) => fieldOf.get(k)?.from ?? null;
   const net = (n: number | null) => m?.networks.find((x) => x.id === n);
   const kindName = $derived(m?.kinds.find((k) => k.id === e?.kind)?.name ?? '');
-  const category = $derived(m?.categories.find((c) => c.id === e?.category)?.name ?? '');
-  const customs = $derived(m?.fields.filter((f) => e?.custom[f.id]) ?? []);
   const tags = $derived((e?.tags ?? []).map((id) => m?.tags.find((x) => x.id === id)).filter((x) => !!x));
-  const hidden = $derived(
-    (d?.fields ?? []).filter((f) => f.from === 'manual' && Object.entries(f.values).some(([s, v]) => s !== 'manual' && v !== f.value)).map((f) => FIELD[f.field] ?? f.field),
-  );
+  const diskAge = $derived(e?.kind === 'disk' ? yearsOf(e) : null);
   const LEVEL: Record<string, string> = { new: 'eigener Eintrag', kept: 'eigener Eintrag', manual: '', certain: 'sicher', high: 'sehr wahrscheinlich', medium: 'wahrscheinlich' };
 
   // ---- Adresse ohne Objekt -----------------------------------------------
@@ -107,14 +105,25 @@
           {#if d.conflicts.length}
             {#each d.conflicts as c}<div class="note {c.error ? 'dan-b' : 'warn-b'}">{#if c.error}<b class="dan">! {c.ip} doppelt belegt</b>{:else}<b class="warn">? {c.ip} prüfen</b>{/if}<br />{c.reason} <a class="lnk" href="#/netz/{c.network}?ip={c.ip}">Im Netz zeigen</a></div>{/each}
           {/if}
+          <DiffChoices entityId={e.id} fields={d.fields} />
           <dl class="facts">
             <dt>Art</dt><dd>{kindName}</dd>
-            {#if category}<dt>Kategorie</dt><dd>{category}{@render src('category')}</dd>{/if}
             {#if d.host}<dt>{label('host')}</dt><dd><button class="lnk" onclick={() => app.openEntity(d.host!.id)}>{d.host.name}</button></dd>{/if}
             {#if e.hostname}<dt>Hostname</dt><dd class="mono">{e.hostname}{@render src('hostname')}</dd>{/if}
             {#if e.location}<dt>Standort</dt><dd>{e.location}{@render src('location')}</dd>{/if}
+            {#if e.bay}<dt>Bay</dt><dd>{e.bay}{@render src('bay')}</dd>{/if}
             {#if e.vendor}<dt>Hersteller</dt><dd>{e.vendor}{@render src('vendor')}</dd>{/if}
             {#if e.model}<dt>Modell</dt><dd>{e.model}{@render src('model')}</dd>{/if}
+            {#if e.disk_media}<dt>Typ</dt><dd>{e.disk_media}{@render src('disk_media')}</dd>{/if}
+            {#if e.disk_size}<dt>Größe</dt><dd>{e.disk_size}{@render src('disk_size')}</dd>{/if}
+            {#if e.disk_rpm}<dt>RPM</dt><dd>{e.disk_rpm}{@render src('disk_rpm')}</dd>{/if}
+            {#if e.disk_cache}<dt>Puffer</dt><dd>{e.disk_cache}{@render src('disk_cache')}</dd>{/if}
+            {#if e.disk_interface}<dt>Anschluss</dt><dd>{e.disk_interface}{@render src('disk_interface')}</dd>{/if}
+            {#if e.disk_serial}<dt>Seriennummer</dt><dd class="mono">{e.disk_serial}{@render src('disk_serial')}</dd>{/if}
+            {#if e.disk_firmware}<dt>Firmware</dt><dd class="mono">{e.disk_firmware}{@render src('disk_firmware')}</dd>{/if}
+            {#if e.disk_fw_update}<dt>Update</dt><dd>{e.disk_fw_update}{@render src('disk_fw_update')}</dd>{/if}
+            {#if e.disk_made}<dt>Herstellung</dt><dd>{fmtDate(e.disk_made)}{@render src('disk_made')}</dd>{/if}
+            {#if e.disk_bought}<dt>Kaufdatum</dt><dd>{fmtDate(e.disk_bought)}{diskAge !== null ? ` (${ageText(diskAge)})` : ''}{@render src('disk_bought')}</dd>{/if}
             {#if e.os}<dt>System</dt><dd>{e.os}{@render src('os')}</dd>{/if}
             {#if e.image}<dt>Image</dt><dd class="mono">{e.image}</dd>{/if}
             {#if e.ports}<dt>Ports</dt><dd>{e.ports}</dd>{/if}
@@ -122,13 +131,7 @@
             <dt>Quellen</dt><dd>{#each SRC.filter((s) => e.sources.includes(s)) as s, i}{i ? ', ' : ''}<span class={SOURCE[s][2]}>{SOURCE[s][0]}</span>{/each}</dd>
             <dt>Gesehen</dt><dd>{when(e.last_seen)}</dd>
           </dl>
-          {#if hidden.length}<p class="note warn-b">Ein manueller Wert verdeckt eine Quelle: {hidden.join(', ')}.</p>{/if}
           {#if e.description}<p class="tx2 desc">{e.description}</p>{/if}
-          {#if customs.length}
-            <dl class="facts">
-              {#each customs as f (f.id)}<dt>{f.name}</dt><dd>{#if f.type === 'url'}<a class="lnk" href={e.custom[f.id]} target="_blank" rel="noopener noreferrer">{e.custom[f.id]}</a>{:else if f.type === 'date'}{e.custom[f.id].split('-').reverse().join('.')}{:else}{e.custom[f.id]}{/if}</dd>{/each}
-            </dl>
-          {/if}
           {#if tags.length}
             <div class="edrawer-tags">{#each tags as x (x.id)}<span class="tag-chip" data-c={x.color != null ? String(x.color) : undefined}><i></i>{x.name}</span>{/each}</div>
           {/if}
@@ -173,7 +176,7 @@
       </div>
       {#if d && e}
         <div class="edrawer-f">
-          <button class="btn pri" onclick={() => (app.entityForm = { id: e.id })}><Icon name="pencil" />Bearbeiten</button>
+          <button class="btn pri" onclick={() => (app.entityForm = { id: e.id, kind: e.kind })}><Icon name="pencil" />Bearbeiten</button>
           {#if e.archived_at}
             <button class="btn" onclick={() => archive(false)}><Icon name="arrow-back-up" />Wiederherstellen</button>
           {:else}

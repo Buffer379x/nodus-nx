@@ -8,10 +8,13 @@ export interface Address { id: number; ip: string; network: number | null; netwo
 export interface Interface { id: number; name: string | null; mac: string | null; mac_class: string | null; medium: string; uplink: number | null; uplink_detail: string | null; origin: string; reported: boolean; addresses: Address[] }
 export interface Entity {
   id: number; kind: string; name: string; category: number | null; host: number | null; hostname: string | null; vendor: string | null; model: string | null; os: string | null; location: string | null;
-  description: string | null; url: string | null; image: string | null; netmode: string | null; ports: string | null; status: string; last_seen: number | null; created_at: number; archived_at: number | null;
+  description: string | null; url: string | null; image: string | null; netmode: string | null; ports: string | null;
+  bay: string | null; disk_media: string | null; disk_size: string | null; disk_rpm: string | null; disk_cache: string | null; disk_interface: string | null;
+  disk_serial: string | null; disk_firmware: string | null; disk_fw_update: string | null; disk_made: string | null; disk_bought: string | null;
+  status: string; last_seen: number | null; created_at: number; archived_at: number | null;
   sources: string[]; tags: number[]; custom: Record<string, string>; interfaces: Interface[];
 }
-export interface FieldInfo { field: string; value: string | null; from: string | null; values: Record<string, string>; set_at: number | null }
+export interface FieldInfo { field: string; value: string | null; from: string | null; values: Record<string, string>; set_at: number | null; acked?: string | null }
 export interface Change { id: number; at: number; entity_id: number | null; subject: string; kind: string; field: string | null; old: string | null; new: string | null; source: string; operation_id: number | null; undoable: boolean }
 export interface GroupItem { entity: Entity; row: Row; extra: Record<string, string> }
 export interface PageInfo { id: number; title: string; created_at: number; updated_at: number; entities: Ref[] }

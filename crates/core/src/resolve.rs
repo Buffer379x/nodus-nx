@@ -2,8 +2,10 @@
 use serde::Serialize;
 
 /// Felder eines Eintrags, die von Hand gesetzt werden können.
-pub const FIELDS: [&str; 14] =
-    ["name", "kind", "hostname", "category", "host", "vendor", "model", "os", "location", "description", "url", "image", "netmode", "ports"];
+pub const FIELDS: [&str; 25] = [
+    "name", "kind", "hostname", "category", "host", "vendor", "model", "os", "location", "description", "url", "image", "netmode", "ports",
+    "bay", "disk_media", "disk_size", "disk_rpm", "disk_cache", "disk_interface", "disk_serial", "disk_firmware", "disk_fw_update", "disk_made", "disk_bought",
+];
 
 /// Rang der Quellen, höchster zuerst. Siehe docs/DATA_MODEL.md.
 pub fn rank(field: &str) -> &'static [&'static str] {

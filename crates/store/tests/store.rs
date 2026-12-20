@@ -318,3 +318,52 @@ async fn pages_know_their_links_and_notice_conflicts() {
     s.delete_page(p.id).await.unwrap();
     assert!(s.save_page(p.id, x("a", "", 0)).await.is_err() && s.delete_page(p.id).await.is_err());
 }
+
+#[tokio::test]
+async fn disk_fields_and_ack() {
+    let (_d, s) = store().await;
+    let id = s
+        .create_entity(input(json!({
+            "set": {
+                "name": "Disk 1",
+                "kind": "disk",
+                "bay": "Bay 1",
+                "disk_media": "HDD",
+                "disk_size": "4 TB",
+                "disk_rpm": "7200",
+                "disk_cache": "256 MB",
+                "disk_interface": "SATA",
+                "disk_serial": "S77-0001",
+                "disk_firmware": "1A-alt",
+                "disk_fw_update": "ja",
+                "disk_made": "2023-05-01",
+                "disk_bought": "2024-02-15"
+            }
+        })))
+        .await
+        .unwrap();
+    let e = s.inventory().await.unwrap().entity(id).cloned().unwrap();
+    assert_eq!(e.bay.as_deref(), Some("Bay 1"));
+    assert_eq!(e.disk_serial.as_deref(), Some("S77-0001"));
+    assert_eq!(e.disk_firmware.as_deref(), Some("1A-alt"));
+    assert_eq!(e.disk_fw_update.as_deref(), Some("ja"));
+    assert_eq!(e.disk_bought.as_deref(), Some("2024-02-15"));
+
+    // Ungültiges Datum / Update-Wert werden abgewiesen.
+    assert_eq!(field(&s.update_entity(id, input(json!({"set": {"disk_bought": "kein-datum"}}))).await.unwrap_err()), "disk_bought");
+    assert_eq!(field(&s.update_entity(id, input(json!({"set": {"disk_fw_update": "vielleicht"}}))).await.unwrap_err()), "disk_fw_update");
+
+    // „Behalten“ speichert acked_value; spätere manuelle Änderung setzt acked_value zurück.
+    s.update_entity(id, input(json!({"ack": {"disk_firmware": "2B"}}))).await.unwrap();
+    let f = s.fields(id).await.unwrap();
+    assert_eq!(f.iter().find(|x| x.field == "disk_firmware").and_then(|x| x.acked.as_deref()), Some("2B"));
+
+    s.update_entity(id, input(json!({"set": {"disk_firmware": "1A-neu"}}))).await.unwrap();
+    let f2 = s.fields(id).await.unwrap();
+    assert_eq!(f2.iter().find(|x| x.field == "disk_firmware").and_then(|x| x.acked.as_deref()), None);
+
+    // „Übernehmen“ (null) hebt den manuellen Override auf.
+    s.update_entity(id, input(json!({"set": {"disk_firmware": null}}))).await.unwrap();
+    let e2 = s.inventory().await.unwrap().entity(id).cloned().unwrap();
+    assert_eq!(e2.disk_firmware, None);
+}

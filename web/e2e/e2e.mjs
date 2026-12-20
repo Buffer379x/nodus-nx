@@ -1,4 +1,4 @@
-// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.6). Aufruf: node e2e.mjs <url> [ordner für Bilder]
+// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.7). Aufruf: node e2e.mjs <url> [ordner für Bilder]
 // MOCK_HOST: private Adresse, unter der die Instanz diesen Rechner erreicht, etwa das Gateway des Docker-Netzes.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { KEY, mock, state as world } from './mock.mjs';
@@ -30,7 +30,7 @@ await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
 await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
-await t('Version in der Statusleiste', async () => /v1\.1\.6/.test(await p.textContent('.status .ver')));
+await t('Version in der Statusleiste', async () => /v1\.1\.7/.test(await p.textContent('.status .ver')));
 await t('Leeres Dashboard ohne +Netz', async () => {
   await go('dashboard');
   const txt = await main();
@@ -92,17 +92,18 @@ await t('Eintrag an Adresse über Slide-In-Drawer', async () => {
   await drawerOpen();
   return /Bohrwerk/.test(await drawer().textContent()) && /10\.77\.50\.7/.test(await drawer().textContent()) && (await p.textContent('h1')) === '50 Werkstatt';
 });
-await t('Drawer bearbeiten mit Tag und Kategorie', async () => {
+await t('Drawer bearbeiten mit Tag (ohne Kategorie und eigene Felder)', async () => {
   await drawer().getByRole('button', { name: 'Bearbeiten' }).click();
+  if ((await p.locator('[role=dialog] label', { hasText: 'Kategorie' }).count()) !== 0) throw new Error('Kategorie noch sichtbar');
+  if ((await p.locator('[role=dialog]', { hasText: 'Eigene Felder' }).count()) !== 0) throw new Error('Eigene Felder noch sichtbar');
   await field('Name').fill('Bohrwerk Nord');
   await field('Standort').fill('Werkstatt');
   await field('Tags').fill('laut, alt');
-  await field('Kategorie').fill('Maschinen');
   await dlg('Speichern').click();
   await gone();
   await wait(400);
   const x = await drawer().textContent();
-  return /Bohrwerk Nord/.test(x) && /laut/.test(x) && /Maschinen/.test(x);
+  return /Bohrwerk Nord/.test(x) && /laut/.test(x);
 });
 await t('Fehler am Feld', async () => { await p.keyboard.press('Escape'); await drawerClosed(); await p.keyboard.press('n'); await dlg('Anlegen').click(); await p.locator('[role=dialog] .err').waitFor(); await p.keyboard.press('Escape'); await gone(); });
 await t('Archivieren und zurück im Drawer', async () => {
@@ -270,20 +271,28 @@ await t('Reservieren mit visueller Farbauswahl im Popup', async () => {
   const rngBtns = await p.locator('tr.rng-h button').count();
   await p.keyboard.press('Escape');
   await drawerClosed();
-  // Auf VLANs- und Felder-&-Tags-Seite steht kein Farbname als Text hinter den Farbpunkten.
+  // Auf VLANs- und Tags-Seite steht kein Farbname als Text hinter den Farbpunkten; 9 Punkte passen in eine Zeile.
   const back = await p.evaluate(() => location.hash.slice(2));
   await go('einstellungen/vlans');
   const areaDotText = await p.locator('.area-or .color-dots').first().textContent();
   const addBtns = await p.locator('.sec .h .btn.pri').count();
   await go('einstellungen/felder');
+  const tagsTab = await p.locator('.set-tab[aria-current="page"]').textContent();
+  const tagTxt = await main();
   const tagDotText = (await p.locator('.tag-card .color-dots').count()) ? (await p.locator('.tag-card .color-dots').first().textContent()).trim() : '';
+  const dotsOneRow = await p.evaluate(() => {
+    const dots = [...document.querySelectorAll('.tag-card .color-dots')][0]?.querySelectorAll('.cdot');
+    if (!dots || dots.length !== 9) return false;
+    const ys = [...dots].map((d) => Math.round(d.getBoundingClientRect().top));
+    return Math.max(...ys) - Math.min(...ys) <= 1;
+  });
   await go('einstellungen/module');
   const hasCore = /Immer dabei/.test(await main());
   await go(back);
   const iot = (await api('GET', '/meta')).networks.find((n) => n.name === 'IoT');
   const res = iot.ranges.find((r) => r.label === 'Reserve');
   if (res) await api('DELETE', `/networks/${iot.id}/ranges/${res.id}`);
-  return /reserved/.test(cls) && rngBtns === 0 && areaDotText.trim() === '' && tagDotText === '' && addBtns >= 2 && !hasCore;
+  return /reserved/.test(cls) && rngBtns === 0 && areaDotText.trim() === '' && tagDotText === '' && dotsOneRow && tagsTab?.trim() === 'Tags' && !/Kategorien|Eigene Felder/.test(tagTxt) && addBtns >= 2 && !hasCore;
 });
 await t('Raster-Filter im Dropdown ohne Versatz, Legende in einer Spalte und Variante C', async () => {
   const topText = await p.textContent('.map10-top');
@@ -363,7 +372,31 @@ await t('Disks nur manuell nach Bestätigung', async () => {
     await itg('Werkbank').getByRole('button', { name: 'Protokoll' }).click();
     await itg('Werkbank').getByText('Disks (einmalig)').first().waitFor({ timeout: 10000 });
     const total = (await api('GET', '/entities?q=' + encodeURIComponent('quelle:unraid'))).total;
-    return total === 6;
+    if (total !== 6) return false;
+    await go('datentraeger');
+    await p.locator('table.grp-t tbody tr').first().waitFor();
+    if ((await p.getByRole('button', { name: 'Disks abfragen' }).count()) !== 0) throw new Error('Disks abfragen noch auf Datenträger-Seite');
+    // Abweichungswahl (Behalten / Übernehmen) an synchronisierter Disk prüfen.
+    const disk = (await api('GET', '/entities?q=' + encodeURIComponent('art:disk quelle:unraid'))).rows[0];
+    if (!disk) throw new Error('synchronisierte Disk fehlt');
+    await api('PATCH', '/entities/' + disk.id, { set: { disk_firmware: '1A-alt', model: 'HD-4000-alt' } });
+    await go('geraet/' + disk.id);
+    await drawerOpen();
+    await drawer().locator('.diff-card[data-diff="disk_firmware"]').waitFor();
+    await drawer().locator('.diff-card[data-diff="disk_firmware"]').getByRole('button', { name: 'Behalten' }).click();
+    await drawer().locator('.diff-card[data-diff="disk_firmware"]').waitFor({ state: 'detached' });
+    // Im DiskForm ebenfalls Abweichungswahl und Übernehmen prüfen.
+    await drawer().getByRole('button', { name: 'Bearbeiten' }).click();
+    await p.getByRole('dialog', { name: 'Datenträger bearbeiten' }).waitFor();
+    await p.getByRole('dialog').locator('.diff-card[data-diff="model"]').waitFor();
+    await p.getByRole('dialog').locator('.diff-card[data-diff="model"]').getByRole('button', { name: 'Übernehmen' }).click();
+    await p.getByRole('dialog').locator('.diff-card[data-diff="model"]').waitFor({ state: 'detached' });
+    await p.keyboard.press('Escape');
+    await gone();
+    await p.keyboard.press('Escape');
+    await drawerClosed();
+    const after = await api('GET', '/entities/' + disk.id);
+    return after.entity.disk_firmware === '1A-alt' && after.entity.model === 'HD-4000';
   } finally {
     await go('einstellungen/module');
     if (await p.getByRole('switch', { name: 'Datenträger' }).isChecked()) {
@@ -372,14 +405,21 @@ await t('Disks nur manuell nach Bestätigung', async () => {
     }
   }
 });
-await t('Gast im Drawer', async () => {
+await t('Gast im Drawer und Abweichungswahl im VLAN-Eintrag', async () => {
   const id = (await api('GET', '/entities?q=drehbank')).rows[0].id;
+  await api('PATCH', '/entities/' + id, { set: { vendor: 'Eigenbau' } });
+  await api('PATCH', '/entities/' + id, { set: { name: 'drehbank-eigen' } });
   await go('geraet/' + id);
   await drawerOpen();
+  await drawer().locator('.diff-card[data-diff="name"]').waitFor();
   const x = await drawer().textContent();
+  await drawer().locator('.diff-card[data-diff="name"]').getByRole('button', { name: 'Übernehmen' }).click();
+  await drawer().locator('.diff-card[data-diff="name"]').waitFor({ state: 'detached' });
+  await api('PATCH', '/entities/' + id, { set: { vendor: null } });
   await p.keyboard.press('Escape');
   await drawerClosed();
-  return /Werkbank/.test(x) && /beispiel\/drehbank:1/.test(x) && /10\.77\.50\.31/.test(x);
+  const after = await api('GET', '/entities/' + id);
+  return /Werkbank/.test(x) && /beispiel\/drehbank:1/.test(x) && /10\.77\.50\.31/.test(x) && after.entity.name === 'drehbank';
 });
 await t('Container verschwindet und kommt wieder', async () => {
   const id = (await api('GET', '/integrations')).items[0].id, gone2 = world.containers.pop();
@@ -430,14 +470,22 @@ await t('Duplicati: Jobs ohne Geheimnisse', async () => {
 await t('Wochenplan und Ergebnis', async () => { await go('backup'); await p.locator('table.week tbody tr').first().waitFor(); const x = await main(); return /Fotos/.test(x) && /täglich/.test(x) && /1 Woche täglich/.test(x) && /WebDAV/.test(x) && (await p.locator('table.week .dan').count()) > 0 && (await p.locator('.tn', { hasText: 'Backup-Jobs' }).locator('.dan').count()) === 1; });
 await t('Eigener Job', async () => { await go('backup'); await p.locator('.acts').getByRole('button', { name: 'Job' }).click(); await field('Name').fill('Schlüsselbund'); await field('Uhrzeit').fill('25:00'); await dlg('Anlegen').click(); await p.locator('.dlg .err').waitFor(); await field('Uhrzeit').fill('04:15'); await field('Sonntag').uncheck(); await dlg('Anlegen').click(); await gone(); await p.locator('h1', { hasText: 'Schlüsselbund' }).waitFor(); const x = await main(); if (!/Mo, Di, Mi, Do, Fr, Sa 04:15/.test(x) || !/ohne Rückmeldung/.test(x)) throw new Error(x.slice(0, 300)); await p.locator('.acts').getByRole('button', { name: 'Löschen' }).click(); await dlg('Löschen').click(); await gone(); await wait(300); return (await api('GET', '/jobs')).length === 2; });
 await t('Datenträger über alle Hosts', async () => { await go('datentraeger'); await p.locator('table.grp-t tbody tr').first().waitFor(); const x = await main(); return /Archivplatte/.test(x) && /atlas/.test(x) && (await p.locator('table.grp-t th', { hasText: 'Host' }).count()) === 1; });
-await t('Datenträger manuell anlegen und bearbeiten', async () => {
+await t('Datenträger manuell anlegen und bearbeiten (feste Disk-Maske)', async () => {
   await go('datentraeger');
+  if ((await p.getByRole('button', { name: 'Disks abfragen' }).count()) !== 0) throw new Error('Disks abfragen vorhanden');
   await p.locator('.acts').getByRole('button', { name: 'Disk anlegen' }).click();
   await p.getByRole('dialog', { name: 'Neuer Datenträger' }).waitFor();
   if ((await p.getByRole('dialog').getByLabel('Hostname').count()) !== 0) throw new Error('Hostname sichtbar');
-  await field('Name').fill('Reserveplatte');
-  await field('Eingebaut in').selectOption(String(s.atlas.id));
+  if ((await p.getByRole('dialog').getByLabel('Kategorie').count()) !== 0) throw new Error('Kategorie sichtbar');
+  await field('Slot / Name').fill('Reserveplatte');
+  await field('Eingebaut in (Host)').selectOption(String(s.atlas.id));
+  await field('Bay').fill('Bay 4');
   await field('Modell').fill('HD-8000');
+  await field('RPM').fill('7200');
+  await field('Puffer').fill('256 MB');
+  await field('Seriennummer').fill('S77-9999');
+  await field('Firmware-Update').selectOption('ja');
+  await field('Kaufdatum').fill('2024-06-15');
   await dlg('Anlegen').click();
   await gone();
   await drawerOpen();
@@ -447,11 +495,12 @@ await t('Datenträger manuell anlegen und bearbeiten', async () => {
   await go('datentraeger');
   await p.getByRole('button', { name: 'Disk Reserveplatte bearbeiten' }).click();
   await p.getByRole('dialog', { name: 'Datenträger bearbeiten' }).waitFor();
-  await field('Standort').fill('Schrank');
+  await field('Kommentar').fill('Ersatz im Schrank');
   await dlg('Speichern').click();
   await gone();
   await wait(400);
-  const ok = /Schrank/.test(await main()) && /HD-8000/.test(await main());
+  const txt = await main();
+  const ok = /Bay 4/.test(txt) && /HD-8000/.test(txt) && /7200/.test(txt) && /256 MB/.test(txt) && /S77-9999/.test(txt) && /Ersatz im Schrank/.test(txt);
   const id = (await api('GET', '/entities?q=Reserveplatte')).rows[0]?.id;
   if (id) await api('DELETE', '/entities/' + id);
   return ok;
@@ -465,7 +514,34 @@ await t('Seite schreiben, verlinken, abhaken', async () => {
   await p.getByRole('checkbox', { name: 'Strom' }).click(); await wait(600); return await p.getByRole('checkbox', { name: 'Strom' }).isChecked();
 });
 M.close();
-await t('Kategorie umbenennen', async () => { await go('einstellungen/felder'); await p.getByRole('button', { name: 'Smarthome umbenennen' }).click(); await field('Name').fill('Hausautomatik'); await dlg('Speichern').click(); await gone(); await wait(400); return /Hausautomatik/.test(await main()); });
+await t('Tag anlegen, umbenennen und Farbe auf einer Zeile', async () => {
+  await go('einstellungen/felder');
+  await p.locator('section', { hasText: 'Tags' }).first().getByRole('button', { name: 'Hinzufügen' }).click();
+  await field('Name').fill('Archivprobe');
+  await dlg('Speichern').click();
+  await gone();
+  await wait(300);
+  await p.getByRole('button', { name: 'Tag Archivprobe bearbeiten' }).click();
+  await field('Name').fill('Archivtest');
+  await dlg('Speichern').click();
+  await gone();
+  await wait(300);
+  const oneRow = await p.evaluate(() => {
+    const cards = [...document.querySelectorAll('.tag-card')];
+    return cards.length > 0 && cards.every((c) => {
+      const dots = [...c.querySelectorAll('.cdot')];
+      if (dots.length !== 9) return false;
+      const ys = dots.map((d) => Math.round(d.getBoundingClientRect().top));
+      return Math.max(...ys) - Math.min(...ys) <= 1;
+    });
+  });
+  const txt = await main();
+  await p.getByRole('button', { name: 'Tag Archivtest löschen' }).click();
+  await dlg('Löschen').click();
+  await gone();
+  await wait(200);
+  return /Archivtest/.test(txt) && !/Kategorien|Eigene Felder/.test(txt) && oneRow;
+});
 await t('Sichern, ändern, wiederherstellen', async () => {
   await go('einstellungen/sicherung'); await p.getByRole('button', { name: 'Jetzt sichern' }).click(); await p.getByRole('button', { name: 'Herunterladen' }).or(p.getByRole('link', { name: 'Herunterladen' })).first().waitFor();
   const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Herunterladen' }).first().click()]);

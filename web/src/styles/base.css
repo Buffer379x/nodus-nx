@@ -651,9 +651,36 @@ td.tag-td { padding-right: 8px; }
 .cdot-none { height: 22px; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line2); background: var(--bg); color: var(--mut); font-size: var(--fs-s); }
 .cdot-none:hover { color: var(--tx); border-color: var(--tx); }
 .cdot-none[aria-pressed="true"] { color: var(--tx); border-color: var(--acc); font-weight: 700; }
-.tag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 10px; }
+.tag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(254px, 1fr)); gap: 10px; padding: 10px; }
 .tag-card { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; background: var(--chrome); display: grid; gap: 8px; }
 .tag-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.diff-wrap { display: grid; gap: 8px; }
+.diff-card { border: 1px solid var(--line); border-radius: var(--r); background: var(--chrome); padding: 8px 10px; display: grid; gap: 6px; }
+.diff-h { display: flex; justify-content: space-between; font-size: var(--fs-s); color: var(--mut); }
+.diff-h b { color: var(--tx); }
+.diff-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: var(--fs-s); padding: 4px 6px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); }
+.diff-row.src { border-color: var(--s-r); }
+.diff-val { min-width: 0; overflow-wrap: anywhere; }
+.btn.sm { height: 22px; padding: 0 7px; font-size: 11px; }
+.btn.diff-acc { border-color: var(--ok); color: var(--ok); }
+.btn.diff-acc:hover { background: var(--ok); color: var(--on-acc); }
+.disk-form fieldset { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px 12px; display: grid; gap: 10px 12px; margin-bottom: 12px; }
+.disk-form fieldset.df-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.disk-form fieldset.df-g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.disk-form legend { padding: 0 6px; font-size: var(--fs-s); color: var(--mut); text-transform: uppercase; letter-spacing: .04em; }
+.disk-form .df-f { display: grid; gap: 3px; min-width: 0; align-content: start; }
+.disk-form .df-f > span { font-size: var(--fs-s); color: var(--tx2); }
+.disk-form .df-span2 { grid-column: span 2; }
+.disk-form .df-span3 { grid-column: 1 / -1; }
+.disk-form textarea.inp { height: auto; padding: 6px 8px; resize: vertical; }
+@media (max-width: 640px) {
+  .disk-form fieldset.df-g3, .disk-form fieldset.df-g2 { grid-template-columns: 1fr; }
+  .disk-form .df-span2, .disk-form .df-span3 { grid-column: 1; }
+}
+.grp-t.disk-t { table-layout: auto; width: 100%; }
+.grp-t.disk-t th, .grp-t.disk-t td { padding-right: 12px; white-space: nowrap; }
+.grp-t.disk-t th:first-child, .grp-t.disk-t td:first-child { padding-left: 14px; }
+.grp-t.disk-t td.disk-cmt { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; }
 .row-acts { display: inline-flex; align-items: center; gap: 4px; }
 td.acts-td { overflow: visible; text-overflow: clip; white-space: nowrap; padding-right: 8px; }
 .kind-pill { font-size: 10px; padding: 1px 6px; border-radius: 99px; background: var(--raised); color: var(--mut); margin-left: 4px; }

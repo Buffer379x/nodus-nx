@@ -7,6 +7,7 @@
   import Palette from './components/Palette.svelte';
   import Keys from './components/Keys.svelte';
   import FormDialog from './components/FormDialog.svelte';
+  import DiskForm from './components/DiskForm.svelte';
   import EntityForm from './components/EntityForm.svelte';
   import EntityDrawer from './components/EntityDrawer.svelte';
   import Auth from './views/Auth.svelte';
@@ -96,6 +97,6 @@
     <StatusBar />
   </div>
   {#if app.layer === 'palette'}<Palette />{:else if app.layer === 'keys'}<Keys />{/if}
-  {#if app.entityForm}{#key app.entityForm}<EntityForm spec={app.entityForm} />{/key}{/if}
+  {#if app.entityForm}{#key app.entityForm}{#if app.entityForm.kind === 'disk' || app.entityForm.preset?.kind === 'disk'}<DiskForm spec={app.entityForm} />{:else}<EntityForm spec={app.entityForm} />{/if}{/key}{/if}
   {#if app.form}{#key app.form}<FormDialog spec={app.form} />{/key}{/if}
 {/if}

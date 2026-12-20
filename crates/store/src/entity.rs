@@ -14,6 +14,8 @@ use std::{collections::BTreeMap, net::IpAddr};
 pub struct EntityInput {
     /// Feld → Wert, `null` hebt den manuellen Wert auf. `category` wird als Name angegeben, `host` als Nummer.
     pub set: BTreeMap<String, Option<String>>,
+    /// Feld → bestätigter abweichender Quellwert („Behalten“ gewählt).
+    pub ack: BTreeMap<String, Option<String>>,
     pub tags: Option<Vec<String>>,
     pub custom: BTreeMap<i64, Option<String>>,
     pub interfaces: Option<Vec<InterfaceInput>>,
@@ -64,6 +66,7 @@ pub struct FieldInfo {
     pub from: Option<String>,
     pub values: BTreeMap<String, String>,
     pub set_at: Option<i64>,
+    pub acked: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -212,8 +215,9 @@ impl Store {
                     shown.insert(s.clone(), t);
                 }
             }
-            let set_at = sqlx::query_scalar("SELECT set_at FROM field_override WHERE entity_id = ? AND field = ?").bind(id).bind(f).fetch_optional(&mut *tx).await?;
-            out.push(FieldInfo { field: f.into(), value: show(&mut tx, f, value.as_deref()).await?, from, values: shown, set_at });
+            let row: Option<(Option<i64>, Option<String>)> = sqlx::query_as("SELECT set_at, acked_value FROM field_override WHERE entity_id = ? AND field = ?").bind(id).bind(f).fetch_optional(&mut *tx).await?;
+            let (set_at, acked) = row.unwrap_or((None, None));
+            out.push(FieldInfo { field: f.into(), value: show(&mut tx, f, value.as_deref()).await?, from, values: shown, set_at, acked });
         }
         Ok(out)
     }
@@ -253,6 +257,16 @@ pub(crate) async fn name_of(tx: &mut Tx, id: i64) -> Result<String> {
 
 async fn apply(tx: &mut Tx, id: i64, input: EntityInput, fresh: bool) -> Result<()> {
     set_fields(tx, id, &input.set, None, !fresh).await?;
+    for (field, ack) in &input.ack {
+        if resolve::FIELDS.contains(&field.as_str()) {
+            sqlx::query("UPDATE field_override SET acked_value = ? WHERE entity_id = ? AND field = ?")
+                .bind(ack.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+                .bind(id)
+                .bind(field)
+                .execute(&mut **tx)
+                .await?;
+        }
+    }
     let name = name_of(tx, id).await?;
     if let Some(tags) = input.tags {
         let mut want = vec![];
@@ -317,7 +331,7 @@ pub(crate) async fn override_of(tx: &mut Tx, id: i64, field: &str) -> Result<Opt
 pub(crate) async fn put_override(tx: &mut Tx, id: i64, field: &str, value: Option<&str>) -> Result<()> {
     match value {
         Some(v) => {
-            sqlx::query("INSERT INTO field_override (entity_id, field, value, set_at) VALUES (?,?,?,?) ON CONFLICT (entity_id, field) DO UPDATE SET value = excluded.value, set_at = excluded.set_at")
+            sqlx::query("INSERT INTO field_override (entity_id, field, value, set_at, acked_value) VALUES (?,?,?,?,NULL) ON CONFLICT (entity_id, field) DO UPDATE SET value = excluded.value, set_at = excluded.set_at, acked_value = NULL")
                 .bind(id)
                 .bind(field)
                 .bind(v)
@@ -383,6 +397,8 @@ async fn check_field(tx: &mut Tx, id: i64, field: &'static str, value: Option<&s
     Ok(Some(match field {
         "kind" if !KINDS.iter().any(|k| k.0 == v) => return Err(Error::invalid(field, "Unbekannte Objektart.")),
         "url" if !check_url(v) => return Err(Error::invalid(field, "Die Adresse muss mit http:// oder https:// beginnen.")),
+        "disk_made" | "disk_bought" if !is_date(v) => return Err(Error::invalid(field, "Bitte ein Datum als JJJJ-MM-TT eingeben.")),
+        "disk_fw_update" if !matches!(v.to_ascii_lowercase().as_str(), "ja" | "nein") => return Err(Error::invalid(field, "Erwartet wird ja oder nein.")),
         "category" => label(tx, false, v).await?.to_string(),
         "host" => {
             let h: i64 = v.parse().map_err(|_| Error::invalid(field, "Unbekannter Host."))?;
@@ -408,10 +424,24 @@ async fn values(tx: &mut Tx, id: i64) -> Result<BTreeMap<String, BTreeMap<String
     let mut m: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     for r in sqlx::query("SELECT source, attrs, integration_id FROM source_record WHERE entity_id = ? ORDER BY present, last_seen, id").bind(id).fetch_all(&mut **tx).await? {
         let rec: Record = serde_json::from_str(r.get(1)).unwrap_or_default();
+        let src: String = r.get(0);
         for (k, v) in rec.fields {
             if resolve::FIELDS.contains(&k.as_str()) && k != "host" && k != "category" && !v.is_empty() {
-                m.entry(k).or_default().insert(r.get(0), v);
+                m.entry(k).or_default().insert(src.clone(), v);
             }
+        }
+        for (ek, fk) in [("serial", "disk_serial"), ("firmware", "disk_firmware"), ("interface", "disk_interface"), ("media", "disk_media")] {
+            if let Some(v) = rec.extra.get(ek).filter(|v| !v.trim().is_empty()) {
+                m.entry(fk.into()).or_default().insert(src.clone(), v.trim().into());
+            }
+        }
+        if let Some(raw_size) = rec.extra.get("size").and_then(|s| s.parse::<f64>().ok()).filter(|b| *b > 0.0) {
+            let fmt = if raw_size >= 1e12 {
+                format!("{:.2} TB", raw_size / 1e12).replace('.', ",").replace(",00 ", " ")
+            } else {
+                format!("{:.0} GB", raw_size / 1e9)
+            };
+            m.entry("disk_size".into()).or_default().insert(src.clone(), fmt);
         }
         if let Some(h) = rec.host {
             let host: Option<i64> = sqlx::query_scalar("SELECT entity_id FROM source_record WHERE integration_id = ? AND record_type = 'host' AND external_key = ?").bind(r.get::<i64, _>(2)).bind(h).fetch_optional(&mut **tx).await?.flatten();
@@ -437,7 +467,8 @@ pub(crate) async fn resolve_entity(tx: &mut Tx, id: i64) -> Result<()> {
     let name = get("name").or_else(|| get("hostname")).unwrap_or_default();
     sqlx::query(
         "UPDATE entity SET name=?, kind=?, hostname=?, category_id=(SELECT id FROM category WHERE id=?), host_id=(SELECT id FROM entity WHERE id=?), \
-         vendor=?, model=?, os=?, location=?, description=?, url=?, image=?, netmode=?, ports=? WHERE id=?",
+         vendor=?, model=?, os=?, location=?, description=?, url=?, image=?, netmode=?, ports=?, \
+         bay=?, disk_media=?, disk_size=?, disk_rpm=?, disk_cache=?, disk_interface=?, disk_serial=?, disk_firmware=?, disk_fw_update=?, disk_made=?, disk_bought=? WHERE id=?",
     )
     .bind(name)
     .bind(get("kind").unwrap_or_else(|| "unknown".into()))
@@ -453,6 +484,17 @@ pub(crate) async fn resolve_entity(tx: &mut Tx, id: i64) -> Result<()> {
     .bind(get("image"))
     .bind(get("netmode"))
     .bind(get("ports"))
+    .bind(get("bay"))
+    .bind(get("disk_media"))
+    .bind(get("disk_size"))
+    .bind(get("disk_rpm"))
+    .bind(get("disk_cache"))
+    .bind(get("disk_interface"))
+    .bind(get("disk_serial"))
+    .bind(get("disk_firmware"))
+    .bind(get("disk_fw_update"))
+    .bind(get("disk_made"))
+    .bind(get("disk_bought"))
     .bind(id)
     .execute(&mut **tx)
     .await?;

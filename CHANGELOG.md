@@ -2,6 +2,19 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.7 (19.12.2026)
+
+### Geändert
+- **Eigene Felder & Kategorie aus der Oberfläche entfernt:** Der Einstellungs-Tab heißt jetzt nur noch **Tags** (ohne Kategorien und eigene Felder). Die Tag-Kacheln sind auf `minmax(254px, 1fr)` verbreitert, sodass alle 9 Farben sauber auf einer Zeile stehen. Bestehende Datenbankwerte bleiben beim Upgrade erhalten (gleichnamige Disk-Felder werden migriert).
+- **Eigene Eingabemaske für Datenträger:** Getrennt von der VLAN-Gerätemaske (`DiskForm.svelte`) mit allen festen Feldern der Festplatten-Vorlage (`Slot / Name`, `Host`, `Bay`, `Tags`, `Hersteller`, `Modell`, `Typ`, `Größe`, `Anschluss`, `RPM`, `Puffer`, `Seriennummer`, `Firmware`, `Firmware-Update`, `Herstellungsdatum`, `Kaufdatum`, `Kommentar`).
+- **Seite „Datenträger“ aufgeräumt:** Der Button **„Disks abfragen“** entfällt dort (bleibt in *Einstellungen → Anbindungen*). Die Tabelle nutzt kompakte Spaltenabstände (`table-layout: auto`) und die festen Disk-Felder.
+
+### Hinzugefügt
+- **Wahl bei abweichenden Quellwerten („Behalten“ / „Übernehmen“):** Meldet eine Abfrage (z. B. Unraid-Disk-Abfrage, UniFi, Docker) einen anderen Wert als den manuell gepflegten, wird nichts automatisch überschrieben. Im Detailfenster und im Bearbeiten-Dialog (sowohl für **Datenträger** als auch für **VLAN-Einträge**) lässt sich je Feld wählen: **Behalten** (manueller Wert bleibt, Abweichung wird für diesen Quellwert bestätigt) oder **Übernehmen** (Quellwert gilt fortan).
+
+### Behoben
+- **Theme „Strang“ (hell) auf Tabellen mit fixierter erster Spalte:** Kopfzeile und erste Spalte von `.grp-t` (z. B. Datenträger) nutzen jetzt `var(--page)` statt `var(--bg)`, sodass keine weiße Fläche mehr entsteht.
+
 ## 1.1.6 (19.12.2026)
 
 ### Geändert
