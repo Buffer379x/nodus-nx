@@ -32,11 +32,11 @@ export function rangeForm(net: number, r?: Range, preset?: { from: string; type:
       { key: 'from', label: 'Von', value: r?.from ?? preset?.from ?? '', required: true },
       { key: 'to', label: 'Bis', value: r && r.to !== r.from ? r.to : '', hint: 'Leer für eine einzelne Adresse' },
       { key: 'label', label: 'Bezeichnung', value: r?.label ?? '' },
-      { key: 'color', label: 'Farbe', type: 'color', value: r?.color != null ? String(r.color) : '' },
+      { key: 'color', label: 'Farbe', type: 'color', value: r?.color != null ? String(r.color) : '0' },
     ],
     ok: r ? 'Speichern' : 'Anlegen',
     submit: async (v) => {
-      const body = { from: v.from, to: v.to, type: v.type, label: v.label, color: v.color === '' ? null : +v.color };
+      const body = { from: v.from, to: v.to, type: v.type, label: v.label, color: v.color === '' ? 0 : +v.color };
       await (r ? put(`/networks/${net}/ranges/${r.id}`, body) : post(`/networks/${net}/ranges`, body));
       app.say('Adressbereich gespeichert');
     },

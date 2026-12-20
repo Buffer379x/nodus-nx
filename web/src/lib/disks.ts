@@ -2,8 +2,18 @@ import { capacity } from './format';
 import type { Entity, GroupItem } from './types';
 
 const parse = (s: string | null | undefined): Date | null => {
-  const m = s?.match(/^(\d{4})(?:-(\d\d))?(?:-(\d\d))?$/);
-  return m ? new Date(+m[1], +(m[2] ?? 7) - 1, +(m[3] ?? 1)) : null;
+  const v = s?.trim();
+  if (!v) return null;
+  let m = v.match(/^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/);
+  if (m) return new Date(+m[1], +(m[2] ?? 7) - 1, +(m[3] ?? 1));
+  m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  m = v.match(/^(\d{1,2})[./](\d{4})$/);
+  if (m) return new Date(+m[2], +m[1] - 1, 1);
+  m = v.match(/^(\d{4})\/(\d{1,2})$/);
+  if (m) return new Date(+m[1], +m[2] - 1, 1);
+  m = v.match(/\b((?:19|20)\d{2})\b/);
+  return m ? new Date(+m[1], 6, 1) : null;
 };
 
 /** Kaufdatum, sonst Herstellung. */
@@ -17,6 +27,21 @@ export const ageText = (y: number) => {
   const m = Math.floor(y * 12);
   return m < 12 ? `${m} Mon.` : `${Math.floor(m / 12)} J. ${m % 12 ? `${m % 12} Mon.` : ''}`.trim();
 };
+
+export interface AgeThresholds { yellow: number; red: number }
+export const DEFAULT_AGE: AgeThresholds = { yellow: 3, red: 5 };
+
+export function ageThresholds(settings?: Record<string, any> | null): AgeThresholds {
+  const d = settings?.disks;
+  const y = Number(d?.age_yellow);
+  const r = Number(d?.age_red);
+  if (Number.isInteger(y) && Number.isInteger(r) && y >= 1 && r > y && r <= 50) return { yellow: y, red: r };
+  return DEFAULT_AGE;
+}
+
+export function ageLevel(y: number, t: AgeThresholds = DEFAULT_AGE): 'ok' | 'warn' | 'dan' {
+  return y >= t.red ? 'dan' : y >= t.yellow ? 'warn' : 'ok';
+}
 
 /** Bytes aus der Quelle oder aus Text wie `18 TB`. */
 export function room(x: GroupItem): number | null {
@@ -38,4 +63,7 @@ export const total = (l: GroupItem[]) => {
   return n ? capacity(n) : '';
 };
 
-export const fmtDate = (v: string | null | undefined) => (v ? v.split('-').reverse().join('.') : '');
+export const fmtDate = (v: string | null | undefined) => {
+  if (!v) return '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('.') : v;
+};

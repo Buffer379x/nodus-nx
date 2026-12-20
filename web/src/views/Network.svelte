@@ -319,7 +319,7 @@
                             class="map-flt-item"
                             role="menuitemcheckbox"
                             aria-checked={activeRanges.has(rg.id)}
-                            data-c={rg.color != null ? String(rg.color) : undefined}
+                            data-c={String(rg.color ?? 0)}
                             onclick={() => toggleRangeFilter(rg)}
                             title="{rg.from}{rg.to !== rg.from ? ' – ' + rg.to : ''}"
                           >
@@ -346,7 +346,7 @@
                         class="bx10 {it.cls}"
                         class:sel={it.ip === ip}
                         class:off={hide.has(it.cls) || isRangeDim(it.ip)}
-                        data-c={it.color != null ? String(it.color) : undefined}
+                        data-c={String(it.color ?? 0)}
                         data-cell={it.ip}
                         tabindex={it.ip === ip ? 0 : -1}
                         aria-current={it.ip === ip ? 'true' : undefined}
@@ -403,7 +403,7 @@
                 {#each lines as l (l.key)}
                   {#if l.r}
                     {@const st = rangeStats(l.r)}
-                    <tr class="rng rng-h rng-c" data-c={l.r.color != null ? String(l.r.color) : undefined}>
+                    <tr class="rng rng-h rng-c" data-c={String(l.r.color ?? 0)}>
                       <td colspan="8">
                         <div class="rng-c-wrap">
                           <div class="rng-c-left">
@@ -447,7 +447,7 @@
                         {@const tags = (m.tags ?? []).map((id) => tagMap.get(id)).filter((x) => !!x)}
                         <td><Ip ip={m.ip} /></td>
                         <td title={m.entity.name}>{#if c === 'conflict'}<span class="m-st dan" title="Konflikt">!</span>{:else if c === 'sugg'}<span class="m-st warn" title="abweichend">?</span>{/if}{m.entity.name}{#if showIface}<span class="mut">{' ' + (m.interface ?? MEDIUM[m.medium])}</span>{/if}</td>
-                        <td class="w-m tag-td">{#if tags.length}<span class="tag-cell">{#each tags as t (t.id)}<span class="tag-chip" data-c={t.color != null ? String(t.color) : undefined}><i></i>{t.name}</span>{/each}</span>{:else}<span class="mut">–</span>{/if}</td>
+                        <td class="w-m tag-td">{#if tags.length}<span class="tag-cell">{#each tags as t (t.id)}<span class="tag-chip" data-c={String(t.color ?? 0)}><i></i>{t.name}</span>{/each}</span>{:else}<span class="mut">–</span>{/if}</td>
                         <td class="w-m mono mut">{m.hostname ?? '–'}</td>
                         <td class="w-m mono mut">{m.mac ?? '–'}</td>
                         <td class={c === 'conflict' ? 'dan' : c === 'sugg' ? 'warn' : 'mut'} title={m.entity.status_name}>

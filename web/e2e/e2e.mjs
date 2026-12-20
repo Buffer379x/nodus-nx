@@ -1,4 +1,4 @@
-// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.7). Aufruf: node e2e.mjs <url> [ordner für Bilder]
+// Durchläufe im Browser gegen eine leere Instanz (Nodus.nx 1.1.8). Aufruf: node e2e.mjs <url> [ordner für Bilder]
 // MOCK_HOST: private Adresse, unter der die Instanz diesen Rechner erreicht, etwa das Gateway des Docker-Netzes.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { KEY, mock, state as world } from './mock.mjs';
@@ -30,7 +30,7 @@ await p.goto(url);
 await t('Einrichten: Prüfung', async () => { await p.getByLabel('Name').fill(USER); await p.getByLabel('Passwort', { exact: false }).first().fill('kurz'); await p.getByLabel('Passwort wiederholen').fill('kurz'); await p.click('button.pri'); await p.locator('.err').waitFor(); return /Zeichen/.test(await p.textContent('.err')); });
 await t('Einrichten', async () => { await p.locator('input[type=password]').nth(0).fill(PASSWORD); await p.locator('input[type=password]').nth(1).fill(PASSWORD); await p.click('button.pri'); await p.locator('.app').waitFor(); await wait(200); return (await p.textContent('h1')) === 'Einstellungen'; });
 if (bad) { console.log('Abbruch: Einrichtung gescheitert'); await b.close(); process.exit(1); }
-await t('Version in der Statusleiste', async () => /v1\.1\.7/.test(await p.textContent('.status .ver')));
+await t('Version in der Statusleiste', async () => /v1\.1\.8/.test(await p.textContent('.status .ver')));
 await t('Leeres Dashboard ohne +Netz', async () => {
   await go('dashboard');
   const txt = await main();
@@ -263,6 +263,8 @@ await t('Reservieren mit visueller Farbauswahl im Popup', async () => {
   await drawer().getByRole('button', { name: 'Reservieren' }).click();
   await field('Bezeichnung').fill('Reserve');
   if ((await p.locator('[role=dialog] .color-dots .cdot').count()) !== 9) throw new Error('Farbpunkte fehlen');
+  if ((await p.locator('[role=dialog] .cdot-none').count()) !== 0) throw new Error('ohne-Farbe noch vorhanden');
+  if ((await p.locator('[role=dialog] .color-dots .cdot[data-c="0"]').getAttribute('aria-pressed')) !== 'true') throw new Error('Grau nicht Standard');
   await p.locator('[role=dialog] .color-dots .cdot[data-c="3"]').click();
   await dlg('Anlegen').click();
   await gone();
@@ -358,9 +360,20 @@ await t('Anbindung: Abgleich ohne Disks', async () => {
 });
 await t('Disks nur manuell nach Bestätigung', async () => {
   await go('einstellungen/module');
+  if ((await p.locator('.disk-cfg').count()) !== 0) throw new Error('Datenträger-Einstellungen sichtbar obwohl Modul aus');
   await p.getByRole('switch', { name: 'Datenträger' }).click();
   await p.locator('.tn', { hasText: 'Datenträger' }).waitFor();
+  await p.locator('.disk-cfg').waitFor();
   try {
+    // Altersstufen validieren und speichern.
+    await p.getByLabel('Gelb ab (Jahre)').fill('5');
+    await p.getByLabel('Rot ab (Jahre)').fill('3');
+    await p.locator('.disk-cfg button[type=submit]').click();
+    await p.locator('.disk-cfg .err').waitFor();
+    await p.getByLabel('Gelb ab (Jahre)').fill('2');
+    await p.getByLabel('Rot ab (Jahre)').fill('4');
+    await p.locator('.disk-cfg button[type=submit]').click();
+    await wait(300);
     await go('einstellungen/anbindungen');
     await itg('Werkbank').getByRole('button', { name: 'Disks abfragen' }).waitFor();
     await itg('Werkbank').getByRole('button', { name: 'Disks abfragen' }).click();
@@ -383,6 +396,17 @@ await t('Disks nur manuell nach Bestätigung', async () => {
     await go('geraet/' + disk.id);
     await drawerOpen();
     await drawer().locator('.diff-card[data-diff="disk_firmware"]').waitFor();
+    // Schriftarten der Quellen-Zusätze müssen gleich sein (z. B. Anschluss vs. Seriennummer).
+    const srcFonts = await drawer().evaluate(() => {
+      const f = {};
+      for (const dt of document.querySelectorAll('.edrawer .facts dt')) {
+        const dd = dt.nextElementSibling;
+        const badge = dd?.querySelector('span[title^="Wert aus"], span[title^="Von Hand"]');
+        if (badge) f[dt.textContent.trim()] = getComputedStyle(badge).fontFamily;
+      }
+      return f;
+    });
+    if (!srcFonts.Anschluss || !srcFonts.Seriennummer || srcFonts.Anschluss !== srcFonts.Seriennummer) throw new Error('Quellen-Schriftarten ungleich: ' + JSON.stringify(srcFonts));
     await drawer().locator('.diff-card[data-diff="disk_firmware"]').getByRole('button', { name: 'Behalten' }).click();
     await drawer().locator('.diff-card[data-diff="disk_firmware"]').waitFor({ state: 'detached' });
     // Im DiskForm ebenfalls Abweichungswahl und Übernehmen prüfen.
@@ -415,6 +439,14 @@ await t('Gast im Drawer und Abweichungswahl im VLAN-Eintrag', async () => {
   const x = await drawer().textContent();
   await drawer().locator('.diff-card[data-diff="name"]').getByRole('button', { name: 'Übernehmen' }).click();
   await drawer().locator('.diff-card[data-diff="name"]').waitFor({ state: 'detached' });
+  // Docker-/Container-Maske ohne Image, Netzmodus, Ports.
+  await drawer().getByRole('button', { name: 'Bearbeiten' }).click();
+  await p.getByRole('dialog', { name: 'Eintrag bearbeiten' }).waitFor();
+  for (const lbl of ['Image', 'Netzmodus', 'Ports']) {
+    if ((await p.locator('[role=dialog] label', { hasText: lbl }).count()) !== 0) throw new Error(lbl + ' noch in Maske');
+  }
+  await p.keyboard.press('Escape');
+  await gone();
   await api('PATCH', '/entities/' + id, { set: { vendor: null } });
   await p.keyboard.press('Escape');
   await drawerClosed();
@@ -470,14 +502,15 @@ await t('Duplicati: Jobs ohne Geheimnisse', async () => {
 await t('Wochenplan und Ergebnis', async () => { await go('backup'); await p.locator('table.week tbody tr').first().waitFor(); const x = await main(); return /Fotos/.test(x) && /täglich/.test(x) && /1 Woche täglich/.test(x) && /WebDAV/.test(x) && (await p.locator('table.week .dan').count()) > 0 && (await p.locator('.tn', { hasText: 'Backup-Jobs' }).locator('.dan').count()) === 1; });
 await t('Eigener Job', async () => { await go('backup'); await p.locator('.acts').getByRole('button', { name: 'Job' }).click(); await field('Name').fill('Schlüsselbund'); await field('Uhrzeit').fill('25:00'); await dlg('Anlegen').click(); await p.locator('.dlg .err').waitFor(); await field('Uhrzeit').fill('04:15'); await field('Sonntag').uncheck(); await dlg('Anlegen').click(); await gone(); await p.locator('h1', { hasText: 'Schlüsselbund' }).waitFor(); const x = await main(); if (!/Mo, Di, Mi, Do, Fr, Sa 04:15/.test(x) || !/ohne Rückmeldung/.test(x)) throw new Error(x.slice(0, 300)); await p.locator('.acts').getByRole('button', { name: 'Löschen' }).click(); await dlg('Löschen').click(); await gone(); await wait(300); return (await api('GET', '/jobs')).length === 2; });
 await t('Datenträger über alle Hosts', async () => { await go('datentraeger'); await p.locator('table.grp-t tbody tr').first().waitFor(); const x = await main(); return /Archivplatte/.test(x) && /atlas/.test(x) && (await p.locator('table.grp-t th', { hasText: 'Host' }).count()) === 1; });
-await t('Datenträger manuell anlegen und bearbeiten (feste Disk-Maske)', async () => {
+await t('Datenträger manuell anlegen und bearbeiten (feste Disk-Maske, Freitext-Datum, i-Button)', async () => {
   await go('datentraeger');
   if ((await p.getByRole('button', { name: 'Disks abfragen' }).count()) !== 0) throw new Error('Disks abfragen vorhanden');
+  if ((await p.locator('table.grp-t th').first().textContent())?.trim() !== 'Bezeichnung') throw new Error('Erste Spalte heißt nicht Bezeichnung');
   await p.locator('.acts').getByRole('button', { name: 'Disk anlegen' }).click();
   await p.getByRole('dialog', { name: 'Neuer Datenträger' }).waitFor();
   if ((await p.getByRole('dialog').getByLabel('Hostname').count()) !== 0) throw new Error('Hostname sichtbar');
   if ((await p.getByRole('dialog').getByLabel('Kategorie').count()) !== 0) throw new Error('Kategorie sichtbar');
-  await field('Slot / Name').fill('Reserveplatte');
+  await field('Bezeichnung').fill('Reserveplatte');
   await field('Eingebaut in (Host)').selectOption(String(s.atlas.id));
   await field('Bay').fill('Bay 4');
   await field('Modell').fill('HD-8000');
@@ -485,7 +518,8 @@ await t('Datenträger manuell anlegen und bearbeiten (feste Disk-Maske)', async 
   await field('Puffer').fill('256 MB');
   await field('Seriennummer').fill('S77-9999');
   await field('Firmware-Update').selectOption('ja');
-  await field('Kaufdatum').fill('2024-06-15');
+  await field('Herstellungsdatum').fill('05/2020');
+  await field('Kaufdatum').fill('ca. 2021');
   await dlg('Anlegen').click();
   await gone();
   await drawerOpen();
@@ -493,14 +527,27 @@ await t('Datenträger manuell anlegen und bearbeiten (feste Disk-Maske)', async 
   await p.keyboard.press('Escape');
   await drawerClosed();
   await go('datentraeger');
-  await p.getByRole('button', { name: 'Disk Reserveplatte bearbeiten' }).click();
+  const row = p.locator('table.grp-t tbody tr', { hasText: 'Reserveplatte' });
+  if ((await row.locator('td').first().locator('a, button').count()) !== 0) throw new Error('Link in Bezeichnung-Spalte vorhanden');
+  if ((await row.locator('.kind-pill').count()) !== 0) throw new Error('Update-Pill noch vorhanden');
+  if ((await row.locator('span.warn', { hasText: 'ja' }).count()) !== 1) throw new Error('Update ja nicht gelb/orange');
+  if ((await row.locator('.age.age-dan').count()) !== 1) throw new Error('Alterbalken nicht rot eingefärbt');
+  // Zeilenklick darf keine Details öffnen, nur der i-Button.
+  await row.locator('td').nth(2).click();
+  await wait(150);
+  if ((await p.locator('.edrawer-slot.open').count()) !== 0) throw new Error('Zeilenklick hat Details geöffnet');
+  await row.getByRole('button', { name: 'Details zu Reserveplatte öffnen' }).click();
+  await drawerOpen();
+  await drawer().getByRole('button', { name: 'Bearbeiten' }).click();
   await p.getByRole('dialog', { name: 'Datenträger bearbeiten' }).waitFor();
   await field('Kommentar').fill('Ersatz im Schrank');
   await dlg('Speichern').click();
   await gone();
+  await p.keyboard.press('Escape');
+  await drawerClosed();
   await wait(400);
   const txt = await main();
-  const ok = /Bay 4/.test(txt) && /HD-8000/.test(txt) && /7200/.test(txt) && /256 MB/.test(txt) && /S77-9999/.test(txt) && /Ersatz im Schrank/.test(txt);
+  const ok = /Bay 4/.test(txt) && /HD-8000/.test(txt) && /7200/.test(txt) && /256 MB/.test(txt) && /S77-9999/.test(txt) && /Ersatz im Schrank/.test(txt) && /ca\. 2021/.test(txt);
   const id = (await api('GET', '/entities?q=Reserveplatte')).rows[0]?.id;
   if (id) await api('DELETE', '/entities/' + id);
   return ok;
@@ -517,6 +564,8 @@ M.close();
 await t('Tag anlegen, umbenennen und Farbe auf einer Zeile', async () => {
   await go('einstellungen/felder');
   await p.locator('section', { hasText: 'Tags' }).first().getByRole('button', { name: 'Hinzufügen' }).click();
+  if ((await p.locator('[role=dialog] .cdot-none').count()) !== 0) throw new Error('ohne-Farbe im Tag-Dialog');
+  if ((await p.locator('[role=dialog] .color-dots .cdot[data-c="0"]').getAttribute('aria-pressed')) !== 'true') throw new Error('Grau nicht Standard im Tag-Dialog');
   await field('Name').fill('Archivprobe');
   await dlg('Speichern').click();
   await gone();

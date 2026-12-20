@@ -385,7 +385,7 @@ impl Sync {
             if let Some((from, to)) = n.dhcp {
                 let have: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ip_range WHERE network_id = ? AND type = 'dhcp'").bind(id).fetch_one(&mut *self.tx).await?;
                 if have == 0 && n.cidr.contains(from) && n.cidr.contains(to) && ip::order(from) <= ip::order(to) {
-                    sqlx::query("INSERT INTO ip_range (network_id, ip_from, ip_to, type, origin) VALUES (?,?,?,'dhcp',?)").bind(id).bind(ip::to_bytes(from).to_vec()).bind(ip::to_bytes(to).to_vec()).bind(&src).execute(&mut *self.tx).await?;
+                    sqlx::query("INSERT INTO ip_range (network_id, ip_from, ip_to, type, origin, color) VALUES (?,?,?,'dhcp',?,0)").bind(id).bind(ip::to_bytes(from).to_vec()).bind(ip::to_bytes(to).to_vec()).bind(&src).execute(&mut *self.tx).await?;
                     let show = format!("{from} bis {to}");
                     note_from(&mut self.tx, &src, Note { entity: None, subject: &n.name, kind: "network", field: Some("dhcp"), old: None, new: Some(&show), op: None }).await?;
                     self.counts.networks += 1;

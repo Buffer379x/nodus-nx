@@ -314,7 +314,7 @@ async fn tag_names(tx: &mut Tx, id: i64) -> Result<Option<String>> {
 async fn label(tx: &mut Tx, tag: bool, name: &str) -> Result<i64> {
     let name = crate::misc::clean_name(name, if tag { "tags" } else { "category" }, 60)?;
     let (find, add) = if tag {
-        ("SELECT id FROM tag WHERE name = ?", "INSERT INTO tag (name) VALUES (?) RETURNING id")
+        ("SELECT id FROM tag WHERE name = ?", "INSERT INTO tag (name, color) VALUES (?, 0) RETURNING id")
     } else {
         ("SELECT id FROM category WHERE name = ?", "INSERT INTO category (name) VALUES (?) RETURNING id")
     };
@@ -397,7 +397,6 @@ async fn check_field(tx: &mut Tx, id: i64, field: &'static str, value: Option<&s
     Ok(Some(match field {
         "kind" if !KINDS.iter().any(|k| k.0 == v) => return Err(Error::invalid(field, "Unbekannte Objektart.")),
         "url" if !check_url(v) => return Err(Error::invalid(field, "Die Adresse muss mit http:// oder https:// beginnen.")),
-        "disk_made" | "disk_bought" if !is_date(v) => return Err(Error::invalid(field, "Bitte ein Datum als JJJJ-MM-TT eingeben.")),
         "disk_fw_update" if !matches!(v.to_ascii_lowercase().as_str(), "ja" | "nein") => return Err(Error::invalid(field, "Erwartet wird ja oder nein.")),
         "category" => label(tx, false, v).await?.to_string(),
         "host" => {

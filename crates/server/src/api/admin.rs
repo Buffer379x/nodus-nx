@@ -37,6 +37,7 @@ fn setting_ok(key: &str, v: &Value) -> bool {
         ("backup", "daily") => v.is_boolean(),
         ("backup", "keep") => int(v, 1, 365),
         ("backup", "history_days") => int(v, 7, 3650),
+        ("disks", "age_yellow" | "age_red") => int(v, 1, 50),
         _ => false,
     }) && o.len() <= 30
 }
@@ -44,6 +45,13 @@ fn setting_ok(key: &str, v: &Value) -> bool {
 pub async fn set_setting(State(app): State<Shared>, Path(key): Path<String>, Json(v): Json<Value>) -> ApiResult<StatusCode> {
     if !setting_ok(&key, &v) {
         return Err(ApiError::invalid("value", "Diese Einstellung ist ungültig."));
+    }
+    if key == "disks" {
+        let y = v.get("age_yellow").and_then(Value::as_i64).unwrap_or(3);
+        let r = v.get("age_red").and_then(Value::as_i64).unwrap_or(5);
+        if r <= y {
+            return Err(ApiError::invalid("age_red", "Rot ab muss größer als Gelb ab sein."));
+        }
     }
     app.store.set_setting(&key, &v).await?;
     Ok(StatusCode::NO_CONTENT)

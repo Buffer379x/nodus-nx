@@ -74,7 +74,7 @@
             <div class="nm-bar">
               {#if n.areas.length}
                 {#each n.areas as a (a.id)}
-                  <span data-c={a.color != null ? String(a.color) : undefined} style:--w={barWeight(a.from, a.to)}></span>
+                  <span data-c={String(a.color ?? 0)} style:--w={barWeight(a.from, a.to)}></span>
                 {/each}
                 {#if n.free !== null && restWeight(n) > 0}
                   <span class="nm-rest" style:--w={restWeight(n)}></span>
@@ -133,7 +133,7 @@
                     <td><Ip ip={it.ip} /></td>
                     <td class="w-m"><a class="net-pill" href="#/netz/{it.network_id}" onclick={(e) => e.stopPropagation()}>{it.vlan ? `${it.vlan} · ` : ''}{it.network_name}</a></td>
                     <td><a href="#/geraet/{it.entity.id}" tabindex="-1" onclick={(e) => e.preventDefault()}>{it.entity.name}</a></td>
-                    <td class="w-m tag-td">{#if tags.length}<span class="tag-cell">{#each tags as t (t.id)}<span class="tag-chip" data-c={t.color != null ? String(t.color) : undefined}><i></i>{t.name}</span>{/each}</span>{:else}<span class="mut">–</span>{/if}</td>
+                    <td class="w-m tag-td">{#if tags.length}<span class="tag-cell">{#each tags as t (t.id)}<span class="tag-chip" data-c={String(t.color ?? 0)}><i></i>{t.name}</span>{/each}</span>{:else}<span class="mut">–</span>{/if}</td>
                     <td class="w-m mut mono">{it.hostname ?? '–'}</td>
                     <td class="n {st[0]}">{st[1]}</td>
                   </tr>

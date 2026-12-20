@@ -349,8 +349,11 @@ async fn disk_fields_and_ack() {
     assert_eq!(e.disk_fw_update.as_deref(), Some("ja"));
     assert_eq!(e.disk_bought.as_deref(), Some("2024-02-15"));
 
-    // Ungültiges Datum / Update-Wert werden abgewiesen.
-    assert_eq!(field(&s.update_entity(id, input(json!({"set": {"disk_bought": "kein-datum"}}))).await.unwrap_err()), "disk_bought");
+    // Freitext-Datum wird akzeptiert; ungültiger Update-Wert wird weiter abgewiesen.
+    s.update_entity(id, input(json!({"set": {"disk_bought": "ca. 2021", "disk_made": "15.05.2020"}}))).await.unwrap();
+    let e_dt = s.inventory().await.unwrap().entity(id).cloned().unwrap();
+    assert_eq!(e_dt.disk_bought.as_deref(), Some("ca. 2021"));
+    assert_eq!(e_dt.disk_made.as_deref(), Some("15.05.2020"));
     assert_eq!(field(&s.update_entity(id, input(json!({"set": {"disk_fw_update": "vielleicht"}}))).await.unwrap_err()), "disk_fw_update");
 
     // „Behalten“ speichert acked_value; spätere manuelle Änderung setzt acked_value zurück.

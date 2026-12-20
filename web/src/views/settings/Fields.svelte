@@ -12,11 +12,11 @@
       title: t ? `Tag „${t.name}“ bearbeiten` : 'Neuer Tag',
       fields: [
         { key: 'name', label: 'Name', value: t?.name, required: true },
-        { key: 'color', label: 'Farbe', type: 'color', value: t?.color != null ? String(t.color) : '' },
+        { key: 'color', label: 'Farbe', type: 'color', value: t?.color != null ? String(t.color) : '0' },
       ],
       ok: 'Speichern',
       submit: (v) => {
-        const body = { name: v.name, color: v.color === '' ? null : +v.color };
+        const body = { name: v.name, color: v.color === '' ? 0 : +v.color };
         return t ? put(`/labels/tags/${t.id}`, body) : post('/labels/tags', body);
       },
     });
@@ -44,7 +44,7 @@
       {#each m.tags as t (t.id)}
         <div class="tag-card">
           <div class="tag-card-h">
-            <span class="tag-chip" data-c={t.color != null ? String(t.color) : undefined}><i></i>{t.name}</span>
+            <span class="tag-chip" data-c={String(t.color ?? 0)}><i></i>{t.name}</span>
             <div class="row-acts">
               <span class="mut">{t.count}×</span>
               <button class="tool" onclick={() => tagForm(t)} aria-label="Tag {t.name} bearbeiten" title="Bearbeiten"><Icon name="pencil" /></button>
@@ -53,7 +53,7 @@
           </div>
           <div class="color-dots" role="group" aria-label="Farbe für Tag {t.name}">
             {#each PALETTE as lbl, i}
-              <button class="cdot" data-c={String(i)} aria-pressed={t.color === i} title={lbl} aria-label="Tag {t.name}: {lbl}" onclick={() => setTagColor(t, i)}></button>
+              <button class="cdot" data-c={String(i)} aria-pressed={(t.color ?? 0) === i} title={lbl} aria-label="Tag {t.name}: {lbl}" onclick={() => setTagColor(t, i)}></button>
             {/each}
           </div>
         </div>

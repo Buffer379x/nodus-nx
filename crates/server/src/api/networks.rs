@@ -19,7 +19,7 @@ fn area_color(n: &nodus_core::Network, addr: std::net::IpAddr) -> Option<u8> {
         .iter()
         .filter(|r| nodus_core::ip::order(r.from) <= o && o <= nodus_core::ip::order(r.to))
         .min_by_key(|r| (u8::from(r.kind != "reserved"), nodus_core::ip::order(r.to).1.saturating_sub(nodus_core::ip::order(r.from).1)))
-        .and_then(|r| r.color)
+        .map(|r| r.color.unwrap_or(0))
 }
 
 fn state_rank(state: &str) -> u8 {

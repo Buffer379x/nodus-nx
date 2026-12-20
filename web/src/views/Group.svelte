@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { app, resource } from '../lib/app.svelte';
   import { extra, GROUP, plural } from '../lib/format';
-  import { ageText, bad, fmtDate, room, total, years } from '../lib/disks';
+  import { ageLevel, ageText, ageThresholds, bad, fmtDate, room, total, years } from '../lib/disks';
   import { row } from '../lib/rows.svelte';
   import type { GroupData, GroupItem } from '../lib/types';
   import Icon from '../components/Icon.svelte';
@@ -26,7 +26,7 @@
     const l = r.data?.items ?? [];
     if (kind === 'disk') {
       const diskCols: Col[] = [
-        { id: 'name', t: 'Slot', get: (x) => x.row.name },
+        { id: 'name', t: 'Bezeichnung', get: (x) => x.row.name },
         ...(host === null ? [{ id: 'host', t: 'Host', get: (x: GroupItem) => x.row.host_name }] : []),
         { id: 'bay', t: 'Bay', get: (x) => x.entity.bay },
         { id: 'vendor', t: 'Hersteller', get: (x) => x.entity.vendor },
@@ -96,6 +96,7 @@
   }
   const preset = $derived(kind === 'weitere' ? 'other' : kind);
   const updatesOpen = $derived((r.data?.items ?? []).filter((x) => x.entity.disk_fw_update === 'ja').length);
+  const thresholds = $derived(ageThresholds(app.settings));
 </script>
 
 {#snippet acts()}
@@ -130,19 +131,19 @@
                   <button onclick={() => by(c.id)}>{c.t}{#if sort === c.id}<Icon name={desc ? 'chevron-down' : 'chevron-up'} />{/if}</button>
                 </th>
               {/each}
-              {#if kind === 'disk'}<th class="n"><span class="sr">Bearbeiten</span></th>{/if}
+              {#if kind === 'disk'}<th class="n"><span class="sr">Details</span></th>{/if}
             </tr>
           </thead>
           <tbody>
             {#each items as x (x.row.id)}
               <tr data-row="g-{x.row.id}" data-ip={x.row.ip} use:row
-                onclick={(e) => { if (!(e.target as Element).closest('a,button')) app.openEntity(x.row.id); }}
+                onclick={(e) => { if (kind !== 'disk' && !(e.target as Element).closest('a,button')) app.openEntity(x.row.id); }}
                 onkeydown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.stopPropagation(); app.openEntity(x.row.id); } }}>
                 {#each cols as c (c.id)}
                   {@const v = c.get(x) ?? ''}
-                  <td class={c.css} class:tx2={!['name', 'ip', 'status', 'update'].includes(c.id)} title={v}>
+                  <td class={c.css} class:tx2={!['name', 'ip', 'status', 'update', 'age'].includes(c.id)} title={v}>
                     {#if c.id === 'name'}
-                      <button class="lnk" onclick={() => app.openEntity(x.row.id)}>{x.row.name}</button>{#if x.row.url}<a class="ext" href={x.row.url} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-label="Weboberfläche von {x.row.name}"><Icon name="external-link" /></a>{/if}
+                      {#if kind === 'disk'}{x.row.name}{:else}<button class="lnk" onclick={() => app.openEntity(x.row.id)}>{x.row.name}</button>{/if}{#if x.row.url}<a class="ext" href={x.row.url} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-label="Weboberfläche von {x.row.name}"><Icon name="external-link" /></a>{/if}
                     {:else if c.id === 'ip'}
                       <Ip ip={x.row.ip} />
                     {:else if c.id === 'status'}
@@ -152,10 +153,10 @@
                     {:else if c.id === 'host' && x.row.host}
                       <button class="lnk" onclick={() => app.openEntity(x.row.host!)}>{v}</button>
                     {:else if c.id === 'update'}
-                      {#if v === 'ja'}<span class="kind-pill warn">ja</span>{:else if v === 'nein'}<span class="ok">nein</span>{:else}<span class="mut">–</span>{/if}
+                      {#if v === 'ja'}<span class="warn">ja</span>{:else if v === 'nein'}<span class="ok">nein</span>{:else}<span class="mut">–</span>{/if}
                     {:else if c.id === 'age'}
                       {@const y = years(x)}
-                      {#if y !== null}<span class="age"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="r" width="100" height="6" /><rect class="v" width={Math.min(100, y * 10)} height="6" /></svg>{v}</span>{/if}
+                      {#if y !== null}<span class="age age-{ageLevel(y, thresholds)}"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="r" width="100" height="6" /><rect class="v" width={Math.min(100, (y / Math.max(10, thresholds.red + 2)) * 100)} height="6" /></svg><span>{v}</span></span>{/if}
                     {:else}
                       {v || '–'}
                     {/if}
@@ -163,7 +164,9 @@
                 {/each}
                 {#if kind === 'disk'}
                   <td class="n acts-td">
-                    <button class="tool" onclick={(e) => { e.stopPropagation(); app.entityForm = { id: x.row.id, kind: 'disk' }; }} aria-label="Disk {x.row.name} bearbeiten" title="Bearbeiten"><Icon name="pencil" /></button>
+                    <span class="row-acts">
+                      <button class="tool" onclick={() => app.openEntity(x.row.id)} aria-label="Details zu {x.row.name} öffnen" title="Details öffnen"><Icon name="info-circle" /></button>
+                    </span>
                   </td>
                 {/if}
               </tr>

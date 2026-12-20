@@ -184,7 +184,7 @@ impl Store {
             }
         }
         let (f, t) = (ip::to_bytes(from).to_vec(), ip::to_bytes(to).to_vec());
-        let color = r.color.map(i64::from);
+        let color = i64::from(r.color.unwrap_or(0));
         let rid: Option<i64> = match id {
             Some(id) => sqlx::query_scalar("UPDATE ip_range SET ip_from=?, ip_to=?, type=?, label=?, color=? WHERE id=? AND network_id=? RETURNING id").bind(f).bind(t).bind(&r.kind).bind(label).bind(color).bind(id).bind(net).fetch_optional(&mut *tx).await?,
             None => sqlx::query_scalar("INSERT INTO ip_range (ip_from, ip_to, type, label, color, network_id) VALUES (?,?,?,?,?,?) RETURNING id").bind(f).bind(t).bind(&r.kind).bind(label).bind(color).bind(net).fetch_optional(&mut *tx).await?,

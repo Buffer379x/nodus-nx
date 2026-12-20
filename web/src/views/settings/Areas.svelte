@@ -77,7 +77,7 @@
         <div class="or area-or">
           <div>
             <b>
-              <span class="tag-chip" data-c={r.color != null ? String(r.color) : undefined}>
+              <span class="tag-chip" data-c={String(r.color ?? 0)}>
                 <i></i>{r.label || (r.type === 'dhcp' ? 'DHCP' : 'Reserviert')}
               </span>
               {#if r.type === 'dhcp'}<span class="kind-pill">DHCP</span>{/if}
@@ -87,7 +87,7 @@
           <div class="oc">
             <div class="color-dots" role="group" aria-label="Farbe für {r.label || r.from}">
               {#each PALETTE as lbl, i}
-                <button class="cdot" data-c={String(i)} aria-pressed={r.color === i} title={lbl} aria-label="{r.label || r.from}: {lbl}" onclick={() => setRangeColor(n, r, i)}></button>
+                <button class="cdot" data-c={String(i)} aria-pressed={(r.color ?? 0) === i} title={lbl} aria-label="{r.label || r.from}: {lbl}" onclick={() => setRangeColor(n, r, i)}></button>
               {/each}
             </div>
             <div class="row-acts">

@@ -2,6 +2,18 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Versionen ab der ersten installierbaren Ausgabe nach SemVer.
 
+## 1.1.8 (20.12.2026)
+
+### Geändert
+- **Seite „Datenträger“:** Erste Spalte heißt jetzt **Bezeichnung** (ohne Link zur Detailseite). Ein Zeilenklick öffnet keine Details mehr; statt des Bearbeiten-Symbols öffnet rechts ein **`i`**-Symbol das Detailfenster wie in den VLAN-Tabellen. Bei **Update = ja** steht schlichter gelb/oranger Text statt einer Pill.
+- **Freitext-Datum bei Datenträgern:** `Herstellungsdatum` und `Kaufdatum` akzeptieren jetzt freien Text (z. B. `15.05.2023`, `06/2024`, `ca. 2021`). Wenn ein Jahr erkennbar ist, wird das Alter weiter automatisch berechnet; ISO-Daten (`JJJJ-MM-TT`) werden als `TT.MM.JJJJ` angezeigt.
+- **Schriftarten im Detailfenster angeglichen:** Technische Werte (`Hostname`, `Seriennummer`, `Firmware`, `Image`, `MAC`) nutzen weiter Monospace, während Quellen-Zusätze (`· Unraid`, `· manuell` usw.) und Texte wie `(privat)` / `ohne MAC` einheitlich die normale Oberflächenschrift nutzen.
+- **Farbe „ohne“ entfernt:** Im Farbwähler von Tags und Adressbereichen entfällt „ohne“; Standard ist immer die erste Farbe (**Grau**). Bestehende Einträge ohne Farbe werden per Migration [0009_default_color.sql](crates/store/migrations/0009_default_color.sql) auf Grau (`0`) gesetzt.
+- **Docker-/Container-Maske angeglichen:** Die Felder `Image`, `Netzmodus` und `Ports` entfallen in der Bearbeiten-Maske, sodass sie den übrigen VLAN-Einträgen entspricht (Anzeige in den Details bleibt erhalten).
+
+### Hinzugefügt
+- **Farbige Altersstufen und Datenträger-Einstellungen:** Auf *Einstellungen → Module* öffnet sich direkt unterhalb von **Datenträger** (nur wenn das Modul aktiv ist) ein eigener Einstellungsbereich für die drei Altersstufen (**Grün**, **Gelb ab**, **Rot ab** in Jahren, Standard 3 / 5 Jahre). Text und Balken auf der Seite *Datenträger* sowie die Altersangabe im Detailfenster färben sich entsprechend ein.
+
 ## 1.1.7 (19.12.2026)
 
 ### Geändert

@@ -12,7 +12,7 @@
   let { spec }: { spec: EntitySpec } = $props();
   interface Adr { id?: number; ip: string; assignment: string; scope: string; network: string }
   interface If { id?: number; name: string; mac: string; medium: string; uplink: string; uplink_detail: string; addresses: Adr[] }
-  const KEYS = ['name', 'kind', 'hostname', 'host', 'location', 'vendor', 'model', 'os', 'url', 'image', 'netmode', 'ports', 'description'];
+  const KEYS = ['name', 'kind', 'hostname', 'host', 'location', 'vendor', 'model', 'os', 'url', 'description'];
   const meta = app.meta!;
   let v = $state<Record<string, string>>(Object.fromEntries(KEYS.map((k) => [k, ''])));
   let tags = $state(''), ifs = $state<If[]>([]), observed = $state(0), fieldList = $state.raw<FieldInfo[]>([]);
@@ -50,7 +50,6 @@
     } catch (e) { error = e as ApiError; }
   });
 
-  const guest = $derived(v.kind === 'container' || v.kind === 'vm');
   const isDisk = $derived(v.kind === 'disk');
   const list = (k: string): FormField => ({ key: k, label: FIELD[k] });
   const others = $derived(refs.filter((r) => r.id !== spec.id));
@@ -61,7 +60,6 @@
     list('location'), list('vendor'), list('model'),
     ...(!isDisk || v.os ? [list('os')] : []),
     ...(!isDisk || v.url ? [{ ...list('url'), placeholder: 'http://' }] : []),
-    ...(guest || v.image || v.netmode || v.ports ? [list('image'), list('netmode'), list('ports')] : []),
   ]);
   const ifErr = $derived(error && ['mac', 'ip', 'interfaces'].includes(error.field ?? '') ? error.message : '');
   const known = $derived(new Set([...fields.map((f) => f.key), 'description', 'mac', 'ip', 'interfaces']));

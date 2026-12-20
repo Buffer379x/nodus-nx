@@ -14,7 +14,6 @@
       {#each PALETTE as lbl, i}
         <button type="button" class="cdot" data-c={String(i)} aria-pressed={value === String(i)} title={lbl} aria-label={lbl} onclick={() => (value = String(i))}></button>
       {/each}
-      <button type="button" class="cdot-none" aria-pressed={value === ''} title="Ohne Farbe" aria-label="Ohne Farbe" onclick={() => (value = '')}>ohne</button>
     </div>
     {#if error}<span class="err" role="alert">{error}</span>{:else if f.hint}<span class="mut">{f.hint}</span>{/if}
   </div>

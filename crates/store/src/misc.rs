@@ -131,10 +131,11 @@ impl Store {
         if color.is_some_and(|c| c > 8) {
             return Err(Error::invalid("color", "Bitte eine der neun vorgegebenen Farben wählen."));
         }
+        let color = i64::from(color.unwrap_or(0));
         let _w = self.writer.lock().await;
         let id = sqlx::query_scalar("INSERT INTO tag (name, color) VALUES (?, ?) RETURNING id")
             .bind(name)
-            .bind(color.map(i64::from))
+            .bind(color)
             .fetch_one(&self.pool().await)
             .await
             .map_err(|e| dup(e, "name", "Diesen Namen gibt es schon."))?;
@@ -142,7 +143,7 @@ impl Store {
         Ok(id)
     }
 
-    /// `color`: `None` lässt die bisherige Farbe unverändert, `Some(None)` entfernt sie, `Some(Some(i))` setzt sie.
+    /// `color`: `None` lässt die bisherige Farbe unverändert, `Some(None)` setzt Standardfarbe 0 (Grau), `Some(Some(i))` setzt sie.
     pub async fn update_tag(&self, id: i64, name: &str, color: Option<Option<u8>>) -> Result<()> {
         let name = clean_name(name, "name", 60)?;
         if matches!(color, Some(Some(c)) if c > 8) {
@@ -151,7 +152,7 @@ impl Store {
         let _w = self.writer.lock().await;
         let r = match color {
             None => sqlx::query("UPDATE tag SET name = ? WHERE id = ?").bind(name).bind(id).execute(&self.pool().await).await,
-            Some(c) => sqlx::query("UPDATE tag SET name = ?, color = ? WHERE id = ?").bind(name).bind(c.map(i64::from)).bind(id).execute(&self.pool().await).await,
+            Some(c) => sqlx::query("UPDATE tag SET name = ?, color = ? WHERE id = ?").bind(name).bind(i64::from(c.unwrap_or(0))).bind(id).execute(&self.pool().await).await,
         }
         .map_err(|e| dup(e, "name", "Diesen Namen gibt es schon."))?;
         one(r.rows_affected())?;
@@ -162,7 +163,7 @@ impl Store {
     pub async fn add_label(&self, tag: bool, name: &str) -> Result<i64> {
         let name = clean_name(name, "name", 60)?;
         let _w = self.writer.lock().await;
-        let q = if tag { sqlx::query_scalar("INSERT INTO tag (name) VALUES (?) RETURNING id") } else { sqlx::query_scalar("INSERT INTO category (name) VALUES (?) RETURNING id") };
+        let q = if tag { sqlx::query_scalar("INSERT INTO tag (name, color) VALUES (?, 0) RETURNING id") } else { sqlx::query_scalar("INSERT INTO category (name) VALUES (?) RETURNING id") };
         let id = q.bind(name).fetch_one(&self.pool().await).await.map_err(|e| dup(e, "name", "Diesen Namen gibt es schon."))?;
         self.touched();
         Ok(id)

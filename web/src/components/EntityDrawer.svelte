@@ -3,7 +3,7 @@
   import { ApiError, del, get, patch } from '../lib/api';
   import { rangeForm } from '../lib/forms';
   import { ASSIGN, CELL, extra, EXTRA, FIELD, KIND_ICON, MEDIUM, SCOPE, SOURCE, SRC, when } from '../lib/format';
-  import { ageText, fmtDate, yearsOf } from '../lib/disks';
+  import { ageLevel, ageText, ageThresholds, fmtDate, yearsOf } from '../lib/disks';
   import type { Detail } from '../lib/types';
   import DiffChoices from './DiffChoices.svelte';
   import Icon from './Icon.svelte';
@@ -45,6 +45,7 @@
   const kindName = $derived(m?.kinds.find((k) => k.id === e?.kind)?.name ?? '');
   const tags = $derived((e?.tags ?? []).map((id) => m?.tags.find((x) => x.id === id)).filter((x) => !!x));
   const diskAge = $derived(e?.kind === 'disk' ? yearsOf(e) : null);
+  const diskAgeClass = $derived(diskAge === null ? '' : ageLevel(diskAge, ageThresholds(app.settings)));
   const LEVEL: Record<string, string> = { new: 'eigener Eintrag', kept: 'eigener Eintrag', manual: '', certain: 'sicher', high: 'sehr wahrscheinlich', medium: 'wahrscheinlich' };
 
   // ---- Adresse ohne Objekt -----------------------------------------------
@@ -109,7 +110,7 @@
           <dl class="facts">
             <dt>Art</dt><dd>{kindName}</dd>
             {#if d.host}<dt>{label('host')}</dt><dd><button class="lnk" onclick={() => app.openEntity(d.host!.id)}>{d.host.name}</button></dd>{/if}
-            {#if e.hostname}<dt>Hostname</dt><dd class="mono">{e.hostname}{@render src('hostname')}</dd>{/if}
+            {#if e.hostname}<dt>Hostname</dt><dd><span class="mono">{e.hostname}</span>{@render src('hostname')}</dd>{/if}
             {#if e.location}<dt>Standort</dt><dd>{e.location}{@render src('location')}</dd>{/if}
             {#if e.bay}<dt>Bay</dt><dd>{e.bay}{@render src('bay')}</dd>{/if}
             {#if e.vendor}<dt>Hersteller</dt><dd>{e.vendor}{@render src('vendor')}</dd>{/if}
@@ -119,13 +120,13 @@
             {#if e.disk_rpm}<dt>RPM</dt><dd>{e.disk_rpm}{@render src('disk_rpm')}</dd>{/if}
             {#if e.disk_cache}<dt>Puffer</dt><dd>{e.disk_cache}{@render src('disk_cache')}</dd>{/if}
             {#if e.disk_interface}<dt>Anschluss</dt><dd>{e.disk_interface}{@render src('disk_interface')}</dd>{/if}
-            {#if e.disk_serial}<dt>Seriennummer</dt><dd class="mono">{e.disk_serial}{@render src('disk_serial')}</dd>{/if}
-            {#if e.disk_firmware}<dt>Firmware</dt><dd class="mono">{e.disk_firmware}{@render src('disk_firmware')}</dd>{/if}
-            {#if e.disk_fw_update}<dt>Update</dt><dd>{e.disk_fw_update}{@render src('disk_fw_update')}</dd>{/if}
+            {#if e.disk_serial}<dt>Seriennummer</dt><dd><span class="mono">{e.disk_serial}</span>{@render src('disk_serial')}</dd>{/if}
+            {#if e.disk_firmware}<dt>Firmware</dt><dd><span class="mono">{e.disk_firmware}</span>{@render src('disk_firmware')}</dd>{/if}
+            {#if e.disk_fw_update}<dt>Update</dt><dd>{#if e.disk_fw_update === 'ja'}<span class="warn">ja</span>{:else if e.disk_fw_update === 'nein'}<span class="ok">nein</span>{:else}{e.disk_fw_update}{/if}{@render src('disk_fw_update')}</dd>{/if}
             {#if e.disk_made}<dt>Herstellung</dt><dd>{fmtDate(e.disk_made)}{@render src('disk_made')}</dd>{/if}
-            {#if e.disk_bought}<dt>Kaufdatum</dt><dd>{fmtDate(e.disk_bought)}{diskAge !== null ? ` (${ageText(diskAge)})` : ''}{@render src('disk_bought')}</dd>{/if}
+            {#if e.disk_bought}<dt>Kaufdatum</dt><dd>{fmtDate(e.disk_bought)}{#if diskAge !== null}{' '}<span class={diskAgeClass}>({ageText(diskAge)})</span>{/if}{@render src('disk_bought')}</dd>{/if}
             {#if e.os}<dt>System</dt><dd>{e.os}{@render src('os')}</dd>{/if}
-            {#if e.image}<dt>Image</dt><dd class="mono">{e.image}</dd>{/if}
+            {#if e.image}<dt>Image</dt><dd><span class="mono">{e.image}</span></dd>{/if}
             {#if e.ports}<dt>Ports</dt><dd>{e.ports}</dd>{/if}
             {#if e.url}<dt>URL</dt><dd><a class="lnk" href={e.url} target="_blank" rel="noopener noreferrer">{e.url.replace(/^https?:\/\//, '')}</a></dd>{/if}
             <dt>Quellen</dt><dd>{#each SRC.filter((s) => e.sources.includes(s)) as s, i}{i ? ', ' : ''}<span class={SOURCE[s][2]}>{SOURCE[s][0]}</span>{/each}</dd>
@@ -133,13 +134,13 @@
           </dl>
           {#if e.description}<p class="tx2 desc">{e.description}</p>{/if}
           {#if tags.length}
-            <div class="edrawer-tags">{#each tags as x (x.id)}<span class="tag-chip" data-c={x.color != null ? String(x.color) : undefined}><i></i>{x.name}</span>{/each}</div>
+            <div class="edrawer-tags">{#each tags as x (x.id)}<span class="tag-chip" data-c={String(x.color ?? 0)}><i></i>{x.name}</span>{/each}</div>
           {/if}
 
           <h3 class="edrawer-t">Schnittstellen und Adressen</h3>
           {#each e.interfaces as i (i.id)}
             <div class="edrawer-if">
-              <div class="tx2">{i.name ?? MEDIUM[i.medium]} <span class="mut mono">{i.mac ?? 'ohne MAC'}{macClass(i.mac_class)}</span></div>
+              <div class="tx2">{i.name ?? MEDIUM[i.medium]} {#if i.mac}<span class="mut mono">{i.mac}</span><span class="mut">{macClass(i.mac_class)}</span>{:else}<span class="mut">ohne MAC{macClass(i.mac_class)}</span>{/if}</div>
               {#each i.addresses as a (a.id)}
                 {@const w = net(a.network)}
                 <div class="edrawer-ip">

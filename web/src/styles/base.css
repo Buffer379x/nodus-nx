@@ -322,6 +322,19 @@ col.k-n { width: 23ch; }
 .tool[aria-pressed="true"] { color: var(--acc); }
 .kv-r { margin-left: auto; } .kv-r .inp { width: 24ch; }
 .age { display: inline-grid; grid-template-columns: 34px auto; gap: 8px; align-items: center; } .age svg { width: 34px; height: 6px; } .age .r { fill: var(--line); } .age .v { fill: var(--tx2); }
+.age-ok { color: var(--ok); } .age-ok .v { fill: var(--ok); }
+.age-warn { color: var(--warn); } .age-warn .v { fill: var(--warn); }
+.age-dan { color: var(--dan); } .age-dan .v { fill: var(--dan); }
+.disk-cfg { margin: 8px 10px 4px 33px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--chrome); display: grid; gap: 10px; }
+.disk-cfg-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.disk-cfg-h b { font-weight: 700; }
+.disk-cfg-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.disk-lv { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; }
+.disk-lv b { font-weight: 600; }
+.disk-lv-in { display: inline-flex; align-items: center; gap: 6px; }
+.disk-lv-in .inp { width: 7ch; }
+.disk-cfg-act { margin-left: auto; }
+@container main (max-width: 640px) { .disk-cfg { margin-left: 6px; margin-right: 6px; } .disk-cfg-act { margin-left: 0; } }
 .week { min-width: 108ch; } .jobs { width: max-content; min-width: 100%; } .jobs td { max-width: 32ch; } .week .now { background: var(--hover); } .week th.now { color: var(--tx); font-weight: 700; } .week td { overflow: hidden; } .dcell { display: inline-flex; gap: 5px; align-items: center; margin-right: 8px; white-space: nowrap; }
 .wk { display: inline-flex; align-items: center; gap: 4px; } .durb { width: min(100%, 240px); height: 8px; } .durb rect { fill: var(--ok); }
 .grp-t { width: max-content; min-width: 100%; } .grp-t th button { color: inherit; } .grp-t .ext { margin-left: 8px; color: var(--mut); } .grp-t .ext:hover { color: var(--acc); } .grp-t .ext .i { width: 13px; height: 13px; vertical-align: -2px; }
@@ -648,9 +661,6 @@ td.tag-td { padding-right: 8px; }
 .cdot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--tx); }
 .color-field { display: grid; gap: 6px; align-content: start; }
 .color-lbl { color: var(--tx2); }
-.cdot-none { height: 22px; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line2); background: var(--bg); color: var(--mut); font-size: var(--fs-s); }
-.cdot-none:hover { color: var(--tx); border-color: var(--tx); }
-.cdot-none[aria-pressed="true"] { color: var(--tx); border-color: var(--acc); font-weight: 700; }
 .tag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(254px, 1fr)); gap: 10px; padding: 10px; }
 .tag-card { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; background: var(--chrome); display: grid; gap: 8px; }
 .tag-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
